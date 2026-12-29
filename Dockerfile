@@ -1,16 +1,14 @@
-FROM docker.io/alpine:20250108
+FROM docker.io/alpine:latest
 ARG TARGETPLATFORM
-ENV READFLOW_DOCKER="1" \
-	SOURCE="database" \
-	TARGETS="anilist,hardcover" \
-	DATABASE_CALIBRE="/data/metadata.db" \
-	DATABASE_CALIBREWEB="/data/app.db" \
-	CRON_SCHEDULE="@hourly"
+ENV CRON_SCHEDULE="@hourly" \
+  READFLOW_CONFIG_DIR="/config"
 
 COPY packaging/entrypoint.sh /
 RUN chmod +x /entrypoint.sh && \
 	apk add --no-cache supercronic
 COPY $TARGETPLATFORM/readflow /bin
+
+VOLUME /config
 
 ENTRYPOINT ["/entrypoint.sh"]
 

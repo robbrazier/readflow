@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/knadh/koanf/providers/env/v2"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
+	gotoml "github.com/pelletier/go-toml/v2"
 	"github.com/rs/zerolog/log"
 )
 
@@ -25,7 +27,9 @@ func Load(filePath string) {
 		"target.enabled": []string{"hardcover"},
 	}, DELIMITER), nil)
 
-	if _, err := os.Stat(filePath); !os.IsNotExist(err) {
+	_, statErr := os.Stat(filePath)
+	fileExists := statErr == nil
+	if fileExists {
 		log.Info().Str("file", filePath).Msg("reading config from file")
 		if err := k.Load(file.Provider(filePath), toml.Parser()); err != nil {
 			log.Fatal().Err(err).Msgf("error loading config file: %s", filePath)
@@ -104,6 +108,13 @@ func Load(filePath string) {
 			return k, v
 		},
 	}), nil)
+
+	// no config file yet: persist the effective configuration (the
+	// defaults plus whatever the environment provided) as one, so the
+	// next run - or a human - has something to work from
+	if !fileExists && filePath != "" {
+		bootstrapConfigFile(filePath)
+	}
 }
 
 func Get() *koanf.Koanf {
@@ -141,4 +152,29 @@ func Source() string {
 
 func Set(key string, val any) error {
 	return k.Set(key, val)
+}
+
+// bootstrapConfigFile writes the effective configuration (defaults
+// plus environment variables) to filePath when no config file exists
+// yet. Deployments configured via environment variables - docker
+// images, systemd EnvironmentFile units - end up with a real config
+// file holding their values, and can drop the environment variables
+// later. The variables keep winning over the file until then, so the
+// file is never authoritative while they exist
+func bootstrapConfigFile(filePath string) {
+	content, err := gotoml.Marshal(k.All())
+	if err != nil {
+		log.Warn().Err(err).Str("file", filePath).Msg("unable to serialise the configuration")
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
+		log.Warn().Err(err).Str("file", filePath).Msg("unable to create the config directory")
+		return
+	}
+	// the file can carry tokens, so keep it owner-readable only
+	if err := os.WriteFile(filePath, content, 0o600); err != nil {
+		log.Warn().Err(err).Str("file", filePath).Msg("unable to create a config file - configure via environment variables instead")
+		return
+	}
+	log.Info().Str("file", filePath).Msg("Created a config file from the current configuration - edit it to customise readflow, and drop the environment variables it replaces")
 }

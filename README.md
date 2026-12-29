@@ -26,7 +26,8 @@ compiled for MacOS, Linux and Windows (arm64, amd64 and i386)
 Copy [config.example.toml](config.example.toml) to the config location
 (eg. `~/.config/readflow/config.toml`), point `READFLOW_CONFIG` at a
 file anywhere else, or configure everything via environment variables
-(see [Environment Variables](#environment-variables)).
+(see [Environment Variables](#environment-variables)). If no config
+file exists, readflow creates one from the bundled example on startup.
 
 ## Sources
 

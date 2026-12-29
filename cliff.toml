@@ -27,6 +27,7 @@ body = """
     ### {{ group | upper_first }}
     {%- for commit in commits %}
         - {{ commit.message | split(pat="\n") | first | upper_first | trim }}\
+            {%- if commit.breaking %} **(breaking!)**{% endif -%}\
             {% if commit.remote.username %} by @{{ commit.remote.username }}{%- endif -%}
             {% if commit.remote.pr_number %} in \
             [#{{ commit.remote.pr_number }}]({{ self::remote_url() }}/pull/{{ commit.remote.pr_number }}) \
@@ -94,6 +95,9 @@ commit_parsers = [
 ]
 # filter out the commits that are not matched by commit parsers
 filter_commits = false
+# only consider tags starting with a v, so the bumped version inherits
+# the prefix instead of following the old unprefixed tags
+tag_pattern = "^v"
 # sort the tags topologically
 topo_order = false
 # sort the commits inside sections by oldest/newest order

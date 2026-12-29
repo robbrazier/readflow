@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -97,6 +98,27 @@ func TestPrefixedEnvironmentVariables(t *testing.T) {
 // the config path resolution: an explicit READFLOW_CONFIG wins, then
 // READFLOW_CONFIG_DIR, then the /config mount point, then the XDG
 // location
+// Load bootstraps a config file from the embedded example when the
+// path doesn't exist yet, then reads it back like any other config
+func TestLoadCreatesConfigFromExample(t *testing.T) {
+	muteLogger()
+
+	path := filepath.Join(t.TempDir(), "readflow", "config.toml")
+
+	Load(path)
+	if content, err := os.ReadFile(path); err != nil {
+		t.Fatalf("expected the config file to be created: %v", err)
+	} else if !strings.Contains(string(content), `[source]`) {
+		t.Errorf("expected the created config to be the example, got: %s", content)
+	}
+
+	// a second load reads the created file like any other
+	Load(path)
+	if calibre := Get().String("source.database.calibre"); calibre != "/path/to/metadata.db" {
+		t.Errorf("expected the created config to be loaded, got calibre %q", calibre)
+	}
+}
+
 func TestDefaultConfigPath(t *testing.T) {
 	t.Setenv("READFLOW_CONFIG", "/opt/readflow/config.toml")
 	if path := DefaultConfigPath(); path != "/opt/readflow/config.toml" {
