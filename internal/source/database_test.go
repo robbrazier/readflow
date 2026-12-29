@@ -118,6 +118,27 @@ func databaseSourceWith(t *testing.T, calibreDb, appDb, chapterColumn string) *d
 	return NewDatabaseSource(7).(*databaseSource)
 }
 
+// the historical docker default COLUMN_CHAPTER=false disables chapter
+// counts instead of naming a column
+func TestDatabaseSourceChapterColumnDisabled(t *testing.T) {
+	calibreDb, appDb := sourceDatabases(t)
+	seedReads(t, appDb)
+
+	source := databaseSourceWith(t, calibreDb, appDb, "false")
+	books, err := source.GetRecentReads()
+	if err != nil {
+		t.Fatalf("GetRecentReads() error: %v", err)
+	}
+	if len(books) != 3 {
+		t.Fatalf("expected 3 recent reads, got %d", len(books))
+	}
+	for _, context := range books {
+		if context.Current.ChapterCount != nil {
+			t.Errorf("%s chapter count = %v, want nil when chapters are disabled", context.Current.BookName, *context.Current.ChapterCount)
+		}
+	}
+}
+
 func TestDatabaseSourceReadingTimes(t *testing.T) {
 	calibreDb, appDb := sourceDatabases(t)
 	seedReads(t, appDb)

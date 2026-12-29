@@ -121,6 +121,12 @@ func (s *databaseSource) GetRecentReads() ([]BookContext, error) {
 
 func NewDatabaseSource(days int) Source {
 	chapters := config.Get().String("source.database.chapter_column")
+	// "false" is the historical way to disable chapter counts (it was
+	// the docker image's default COLUMN_CHAPTER value) - don't go
+	// looking for a column literally named false
+	if chapters == "false" {
+		chapters = ""
+	}
 	enableChapters := chapters != ""
 	logger := log.With().Str("source", "database").Logger()
 	return &databaseSource{
