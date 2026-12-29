@@ -1,6 +1,5 @@
 [tools]
-"ubi:benweint/gquil" = "latest"
-"ubi:go-task/task" = "latest"
+"github:benweint/gquil" = "latest"
 go = "latest"
 goreleaser = "latest"
 git-cliff = "latest"

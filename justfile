@@ -18,8 +18,8 @@ test:
 
 # Download GraphQL schemas
 download-schemas:
-    gquil introspection generate-sdl https://graphql.anilist.co > schemas/anilist/schema.gql
-    gquil introspection generate-sdl https://api.hardcover.app/v1/graphql -H 'Authorization: Bearer {{env_var("HARDCOVER_TOKEN")}}' > schemas/hardcover/schema.gql
+    go tool gquil introspection generate-sdl https://graphql.anilist.co > schemas/anilist/schema.gql
+    go tool gquil introspection generate-sdl https://api.hardcover.app/v1/graphql -H 'Authorization: Bearer {{env_var("HARDCOVER_TOKEN")}}' > schemas/hardcover/schema.gql
 
 # Bump version
 version:
