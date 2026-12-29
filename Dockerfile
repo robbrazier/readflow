@@ -1,4 +1,5 @@
 FROM docker.io/alpine:20250108
+ARG TARGETPLATFORM
 ENV READFLOW_DOCKER="1" \
 	READFLOW_SOURCE="database" \
 	READFLOW_TARGETS="anilist,hardcover" \
@@ -9,7 +10,7 @@ ENV READFLOW_DOCKER="1" \
 COPY packaging/entrypoint.sh /
 RUN chmod +x /entrypoint.sh && \
 	apk add --no-cache supercronic
-COPY readflow /bin
+COPY $TARGETPLATFORM/readflow /bin
 
 ENTRYPOINT ["/entrypoint.sh"]
 
