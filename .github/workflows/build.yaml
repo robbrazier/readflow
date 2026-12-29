@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
@@ -22,7 +22,7 @@ jobs:
       - uses: jdx/mise-action@v3
       - run: just test
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     needs: test
     steps:
       - uses: actions/checkout@v5
@@ -35,4 +35,4 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
       - uses: jdx/mise-action@v3
-      - run: task build
+      - run: just build
