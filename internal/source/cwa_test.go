@@ -26,6 +26,8 @@ func newCWATestSource(t *testing.T, mux *http.ServeMux) *cwaSource {
 		username:     "user",
 		password:     "pass",
 		chapterLabel: "chapters",
+		details:      map[int]*cwaBookDetail{},
+		seriesLists:  map[int][]cwaBookListItem{},
 	}
 }
 
@@ -100,25 +102,23 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 
 	booksRequests := 0
 	detailRequests := &sync.Map{} // book id -> count
+	seriesRequests := 0
 
 	mux.HandleFunc("GET /api/v1/books", requireSession(func(w http.ResponseWriter, r *http.Request) {
 		booksRequests++
-		switch r.URL.Query().Get("page") {
-		case "1":
-			// sorted by last read: two books the user has been reading,
-			// followed by books they never opened
-			writePage(w, []cwaBookListItem{
-				{ID: 12, Title: "Attack on Titan 3", Series: pointer("Attack on Titan"), SeriesID: pointer(5),
-					SeriesIndex: pointer(3.0), ReadStatus: cwaStatusInProgress, Progress: pointer(42.5)},
-				{ID: 13, Title: "The Hobbit", ReadStatus: cwaStatusFinished},
-				{ID: 20, Title: "Never opened", ReadStatus: cwaStatusUnread},
-			}, 2)
-		default:
-			// everything the user actually read is behind us
-			writePage(w, []cwaBookListItem{
-				{ID: 21, Title: "Also never opened", ReadStatus: cwaStatusUnread},
-			}, 2)
+		if got := r.URL.Query().Get("per_page"); got != "200" {
+			t.Errorf("expected per_page 200 (the limit for a 14 day window), got %q", got)
 		}
+		// sorted by last read: three books the user has been reading
+		// (two of them from the same series), then books they never opened
+		writePage(w, []cwaBookListItem{
+			{ID: 12, Title: "Attack on Titan 3", Series: pointer("Attack on Titan"), SeriesID: pointer(5),
+				SeriesIndex: pointer(3.0), ReadStatus: cwaStatusInProgress, Progress: pointer(42.5)},
+			{ID: 11, Title: "Attack on Titan 2", Series: pointer("Attack on Titan"), SeriesID: pointer(5),
+				SeriesIndex: pointer(2.0), ReadStatus: cwaStatusInProgress, Progress: pointer(50.0)},
+			{ID: 13, Title: "The Hobbit", ReadStatus: cwaStatusFinished},
+			{ID: 20, Title: "Never opened", ReadStatus: cwaStatusUnread},
+		}, 1)
 	}))
 	mux.HandleFunc("GET /api/v1/books/{id}", requireSession(func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.Atoi(r.PathValue("id"))
@@ -166,6 +166,7 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 		}
 	}))
 	mux.HandleFunc("GET /api/v1/browse/series/5/books", requireSession(func(w http.ResponseWriter, _ *http.Request) {
+		seriesRequests++
 		writePage(w, []cwaBookListItem{
 			{ID: 10, Title: "Attack on Titan 1", Series: pointer("Attack on Titan"), SeriesID: pointer(5),
 				SeriesIndex: pointer(1.0), ReadStatus: cwaStatusFinished},
@@ -187,13 +188,17 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 	if got := loginCount(logins); got != 1 {
 		t.Errorf("expected exactly one login, got %d", got)
 	}
-	// the early-stop means page 2 is fetched once and then left alone
-	if booksRequests != 2 {
-		t.Errorf("expected 2 books list requests, got %d", booksRequests)
+	// one page holds the whole window, so only a single list request
+	if booksRequests != 1 {
+		t.Errorf("expected 1 books list request, got %d", booksRequests)
+	}
+	// two candidates share the series, so its book list is only fetched once
+	if seriesRequests != 1 {
+		t.Errorf("expected 1 series list request, got %d", seriesRequests)
 	}
 
-	if len(recent) != 2 {
-		t.Fatalf("expected 2 recent reads, got %d", len(recent))
+	if len(recent) != 3 {
+		t.Fatalf("expected 3 recent reads, got %d", len(recent))
 	}
 
 	current := recent[0].Current
@@ -240,11 +245,27 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 		t.Errorf("expected 168 chapters for book 11, got %v", second.ChapterCount)
 	}
 
-	hobbit := recent[1].Current
+	// the second series candidate reuses the cached details: its only
+	// previous book (10) was already fetched for the first candidate
+	reused := recent[1].Current
+	if reused.BookID != 11 || reused.ReadStatus != 2 {
+		t.Errorf("unexpected second series book: %+v", reused)
+	}
+	if reused.ChapterCount == nil || *reused.ChapterCount != 168 {
+		t.Errorf("expected 168 chapters for book 11, got %v", reused.ChapterCount)
+	}
+	if len(recent[1].Previous) != 1 || recent[1].Previous[0].BookID != 10 {
+		t.Errorf("expected previous book 10 for the second series candidate")
+	}
+	if count := recent[1].Previous[0].ChapterCount; count == nil || *count != 166 {
+		t.Errorf("expected cached 166 chapters for book 10, got %v", count)
+	}
+
+	hobbit := recent[2].Current
 	if hobbit.BookID != 13 || hobbit.ReadStatus != 1 {
 		t.Errorf("unexpected finished book: %+v", hobbit)
 	}
-	if hobbit.SeriesID != nil || len(recent[1].Previous) != 0 {
+	if hobbit.SeriesID != nil || len(recent[2].Previous) != 0 {
 		t.Errorf("expected no series context for The Hobbit")
 	}
 	if hobbit.HardcoverID == nil || *hobbit.HardcoverID != "the-hobbit" {
@@ -315,20 +336,19 @@ func TestCWASourceLoginFailure(t *testing.T) {
 	}
 }
 
-func TestCWASourcePageBudget(t *testing.T) {
+func TestCWASourceLimit(t *testing.T) {
 	source := &cwaSource{}
 	tests := map[int]int{
-		1:   1,
-		7:   1,
-		8:   2,
-		29:  5,
-		70:  10,
-		365: 10, // capped
+		1:   25,  // minimum slice
+		7:   175, // 25 per day
+		8:   200, // capped at the API page size
+		30:  200,
+		365: 200, // capped
 	}
 	for days, want := range tests {
 		source.syncDays = days
-		if got := source.pageBudget(); got != want {
-			t.Errorf("pageBudget(days=%d) = %d, want %d", days, got, want)
+		if got := source.limit(); got != want {
+			t.Errorf("limit(days=%d) = %d, want %d", days, got, want)
 		}
 	}
 }

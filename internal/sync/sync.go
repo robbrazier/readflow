@@ -8,12 +8,8 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-type SyncResult struct {
-	Name string
-}
-
 type SyncAction interface {
-	Sync() ([]SyncResult, error)
+	Sync() error
 }
 
 type syncAction struct {
@@ -22,16 +18,15 @@ type syncAction struct {
 	dryRun  bool
 }
 
-func (a *syncAction) Sync() ([]SyncResult, error) {
+func (a *syncAction) Sync() error {
 	if a.dryRun {
 		log.Info().Msg("Running sync (dry run - no changes will be made)")
 	} else {
 		log.Info().Msg("Running sync")
 	}
 	recentReads, err := a.source.GetRecentReads()
-	var result []SyncResult
 	if err != nil {
-		return result, err
+		return err
 	}
 	var wg sync.WaitGroup
 	for _, t := range a.targets {
@@ -40,7 +35,7 @@ func (a *syncAction) Sync() ([]SyncResult, error) {
 	}
 
 	wg.Wait()
-	return result, nil
+	return nil
 }
 
 func (a *syncAction) processTarget(
@@ -49,28 +44,40 @@ func (a *syncAction) processTarget(
 	wg *sync.WaitGroup,
 ) {
 	defer wg.Done()
+
+	updated, upToDate, failed, skipped := 0, 0, 0, 0
 	for _, book := range reads {
 		name := book.Current.BookName
 		log := log.With().Str("target", t.GetName()).Str("book", name).Logger()
 		if !t.ShouldProcess(book) {
+			skipped++
 			log.Debug().Msg("Skipping processing of ineligible book")
 			continue
 		}
-		if a.dryRun {
-			// show what would happen, but don't touch the target's API
-			event := log.Info()
-			if book.Current.ProgressPercent != nil {
-				event = event.Float64("progress", *book.Current.ProgressPercent)
-			}
-			event.Msg("Would update reading status")
+		// the target logs the single summary line for this book, and
+		// reports whether it needed updating
+		didUpdate, err := t.UpdateReadStatus(book)
+		if err != nil {
+			failed++
+			log.Error().Err(err).Msg("failed to update reading status")
 			continue
 		}
-		log.Info().Msg("Processing")
-		err := t.UpdateReadStatus(book)
-		if err != nil {
-			log.Error().Err(err).Msg("failed to update reading status")
+		if didUpdate {
+			updated++
+		} else {
+			upToDate++
 		}
 	}
+
+	log.Info().
+		Str("target", t.GetName()).
+		Int("books", len(reads)).
+		Int("updated", updated).
+		Int("upToDate", upToDate).
+		Int("failed", failed).
+		Int("skipped", skipped).
+		Bool("dryRun", a.dryRun).
+		Msg("Sync summary")
 }
 
 func NewSyncAction(enabledSource source.Source, targets []target.SyncTarget, dryRun bool) SyncAction {

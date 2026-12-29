@@ -1,5 +1,5 @@
-mutation ChangeBookStatus($bookId: Int!, $status: Int) {
-  insert_user_book(object: {book_id: $bookId, status_id: $status}) {
+mutation ChangeBookStatus($bookId: Int!, $status: Int, $privacySettingId: Int!) {
+  insert_user_book(object: {book_id: $bookId, status_id: $status, privacy_setting_id: $privacySettingId}) {
     id
   }
 }

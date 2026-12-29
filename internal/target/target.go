@@ -17,6 +17,9 @@ import (
 type Target struct {
 	Name   string
 	ApiUrl string
+	// DryRun targets fetch their current state so they can report what
+	// would change, but never send the mutation calls
+	DryRun bool
 	SyncTarget
 }
 
@@ -30,7 +33,9 @@ type authTransport struct {
 type SyncTarget interface {
 	GetName() string
 	ShouldProcess(book source.BookContext) bool
-	UpdateReadStatus(book source.BookContext) error
+	// UpdateReadStatus returns whether the book needed updating -
+	// in dry-run mode, whether a mutation would have been sent
+	UpdateReadStatus(book source.BookContext) (bool, error)
 }
 
 func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -61,9 +66,9 @@ func (t *Target) GetName() string {
 	return t.Name
 }
 
-func GetTargets(ctx context.Context) map[string]SyncTarget {
+func GetTargets(ctx context.Context, dryRun bool) map[string]SyncTarget {
 	return map[string]SyncTarget{
-		"anilist":   NewAnilistTarget(ctx),
-		"hardcover": NewHardcoverTarget(ctx),
+		"anilist":   NewAnilistTarget(ctx, dryRun),
+		"hardcover": NewHardcoverTarget(ctx, dryRun),
 	}
 }

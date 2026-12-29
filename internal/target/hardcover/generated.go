@@ -50,6 +50,28 @@ type FinishBookProgressUpdate_user_book_readUserBookReadIdType struct {
 // GetId returns FinishBookProgressUpdate_user_book_readUserBookReadIdType.Id, and is useful for accessing the field via an interface.
 func (v *FinishBookProgressUpdate_user_book_readUserBookReadIdType) GetId() int { return v.Id }
 
+// GetAccountPrivacyMeUsers includes the requested fields of the GraphQL type users.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "users"
+type GetAccountPrivacyMeUsers struct {
+	Account_privacy_setting_id int `json:"account_privacy_setting_id"`
+}
+
+// GetAccount_privacy_setting_id returns GetAccountPrivacyMeUsers.Account_privacy_setting_id, and is useful for accessing the field via an interface.
+func (v *GetAccountPrivacyMeUsers) GetAccount_privacy_setting_id() int {
+	return v.Account_privacy_setting_id
+}
+
+// GetAccountPrivacyResponse is returned by GetAccountPrivacy on success.
+type GetAccountPrivacyResponse struct {
+	// execute function "me" which returns "users"
+	Me []GetAccountPrivacyMeUsers `json:"me"`
+}
+
+// GetMe returns GetAccountPrivacyResponse.Me, and is useful for accessing the field via an interface.
+func (v *GetAccountPrivacyResponse) GetMe() []GetAccountPrivacyMeUsers { return v.Me }
+
 // GetUserBooksBySlugMeUsers includes the requested fields of the GraphQL type users.
 // The GraphQL type's documentation follows.
 //
@@ -338,8 +360,9 @@ func (v *UpdateBookProgressUpdate_user_book_readUserBookReadIdType) GetId() int 
 
 // __ChangeBookStatusInput is used internally by genqlient
 type __ChangeBookStatusInput struct {
-	BookId int `json:"bookId"`
-	Status int `json:"status"`
+	BookId           int `json:"bookId"`
+	Status           int `json:"status"`
+	PrivacySettingId int `json:"privacySettingId"`
 }
 
 // GetBookId returns __ChangeBookStatusInput.BookId, and is useful for accessing the field via an interface.
@@ -347,6 +370,9 @@ func (v *__ChangeBookStatusInput) GetBookId() int { return v.BookId }
 
 // GetStatus returns __ChangeBookStatusInput.Status, and is useful for accessing the field via an interface.
 func (v *__ChangeBookStatusInput) GetStatus() int { return v.Status }
+
+// GetPrivacySettingId returns __ChangeBookStatusInput.PrivacySettingId, and is useful for accessing the field via an interface.
+func (v *__ChangeBookStatusInput) GetPrivacySettingId() int { return v.PrivacySettingId }
 
 // __FinishBookProgressInput is used internally by genqlient
 type __FinishBookProgressInput struct {
@@ -666,8 +692,8 @@ func (v *__UpdateBookProgressInput) __premarshalJSON() (*__premarshal__UpdateBoo
 
 // The mutation executed by ChangeBookStatus.
 const ChangeBookStatus_Operation = `
-mutation ChangeBookStatus ($bookId: Int!, $status: Int) {
-	insert_user_book(object: {book_id:$bookId,status_id:$status}) {
+mutation ChangeBookStatus ($bookId: Int!, $status: Int, $privacySettingId: Int!) {
+	insert_user_book(object: {book_id:$bookId,status_id:$status,privacy_setting_id:$privacySettingId}) {
 		id
 	}
 }
@@ -678,13 +704,15 @@ func ChangeBookStatus(
 	client_ graphql.Client,
 	bookId int,
 	status int,
+	privacySettingId int,
 ) (data_ *ChangeBookStatusResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "ChangeBookStatus",
 		Query:  ChangeBookStatus_Operation,
 		Variables: &__ChangeBookStatusInput{
-			BookId: bookId,
-			Status: status,
+			BookId:           bookId,
+			Status:           status,
+			PrivacySettingId: privacySettingId,
 		},
 	}
 
@@ -731,6 +759,36 @@ func FinishBookProgress(
 	}
 
 	data_ = &FinishBookProgressResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetAccountPrivacy.
+const GetAccountPrivacy_Operation = `
+query GetAccountPrivacy {
+	me {
+		account_privacy_setting_id
+	}
+}
+`
+
+func GetAccountPrivacy(
+	ctx_ context.Context,
+	client_ graphql.Client,
+) (data_ *GetAccountPrivacyResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetAccountPrivacy",
+		Query:  GetAccountPrivacy_Operation,
+	}
+
+	data_ = &GetAccountPrivacyResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

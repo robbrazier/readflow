@@ -106,17 +106,20 @@ func (t *AnilistTarget) getEstimatedNewChapterCount(book source.BookContext, max
 	return estimatedChapter
 }
 
-func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) error {
+// UpdateReadStatus brings Anilist in line with the local progress. It
+// returns whether the book needed updating (true also for the mutation
+// dry-run would have sent), and any error encountered.
+func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (bool, error) {
 	anilistId, err := strconv.Atoi(*book.Current.AnilistID)
 	if err != nil {
 		t.log.Error().Str("id", *book.Current.AnilistID).Msg("Invalid anilist id")
-		return err
+		return false, err
 	}
 	ctx := t.ctx
 	client := t.getClient()
 	current, err := anilist.GetUserMediaById(ctx, client, anilistId)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	bookName := book.Current.BookName
@@ -134,8 +137,12 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) error {
 	log := t.log.With().Str("book", bookName).Logger()
 
 	if localVolumes <= remoteVolumes && estimatedChapter <= remoteChapters {
-		log.Info().Str("title", title).Msg("Skipping update as target is already up-to-date")
-		return nil
+		log.Info().
+			Str("title", title).
+			Int("remoteVolume", remoteVolumes).
+			Int("remoteChapter", remoteChapters).
+			Msg("Up to date")
+		return false, nil
 	}
 	if status == "" {
 		status = anilist.MediaListStatusCurrent
@@ -143,30 +150,40 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) error {
 	if estimatedChapter == maxChapters {
 		status = anilist.MediaListStatusCompleted
 	}
-	log.Info().
-		Int("volume", localVolumes).
-		Int("chapter", estimatedChapter).
-		Msg("Updating progress for")
+
+	if t.DryRun {
+		log.Info().
+			Str("title", title).
+			Str("status", string(status)).
+			Int("volume", localVolumes).
+			Int("chapter", estimatedChapter).
+			Msg("Would update progress")
+		return true, nil
+	}
 
 	_, err = anilist.UpdateProgress(ctx, client, anilistId, estimatedChapter, localVolumes, status)
 	if err != nil {
 		log.Error().Err(err).Msg("error updating progress")
-		return err
+		return true, err
 	}
 
-	return nil
+	log.Info().
+		Str("title", title).
+		Str("status", string(status)).
+		Int("volume", localVolumes).
+		Int("chapter", estimatedChapter).
+		Msg("Updated progress")
+
+	return true, nil
 }
 
-func NewAnilistTarget(ctx context.Context) SyncTarget {
+func NewAnilistTarget(ctx context.Context, dryRun bool) SyncTarget {
 	name := "anilist"
 	logger := log.With().Str("target", name).Logger()
 	target := &AnilistTarget{
-		ctx: ctx,
-		log: logger,
-		Target: Target{
-			Name:   name,
-			ApiUrl: "https://graphql.anilist.co",
-		},
+		ctx:    ctx,
+		log:    logger,
+		Target: Target{Name: name, ApiUrl: "https://graphql.anilist.co", DryRun: dryRun},
 	}
 	return target
 }

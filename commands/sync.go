@@ -91,7 +91,7 @@ func SyncCommand() *cli.Command {
 				Msg("running with config")
 
 			availableSources := source.GetSources(days)
-			availableTargets := target.GetTargets(ctx)
+			availableTargets := target.GetTargets(ctx, dryRun)
 
 			enabledSource := availableSources[sourceName]
 			var enabledTargets []target.SyncTarget
@@ -105,7 +105,7 @@ func SyncCommand() *cli.Command {
 			}
 
 			action := sync.NewSyncAction(enabledSource, enabledTargets, dryRun)
-			_, err := action.Sync()
+			err := action.Sync()
 			if err != nil {
 				return err
 			}

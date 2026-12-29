@@ -1,3 +1,9 @@
+query GetAccountPrivacy {
+  me {
+    account_privacy_setting_id
+  }
+}
+
 query GetUserBooksBySlug($slug: String) {
   me {
     user_books(where: {book: {slug: {_eq: $slug}}}) {

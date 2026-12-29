@@ -62,10 +62,10 @@ need to be mounted:
     `READFLOW_SOURCE_CWA_PASSWORD` and `READFLOW_SOURCE_CWA_CHAPTER_COLUMN`.
 
 > [!NOTE]
-> On the `cwa` source, `sync.days` acts as a lookaround budget rather than an
-> exact date filter (the API doesn't expose last-read timestamps), so a book
-> read just outside the window may still be synced. Targets skip books that
-> are already up-to-date, so this is harmless.
+> On the `cwa` source, `sync.days` can't be applied as a date filter (the API
+> doesn't expose last-read timestamps), so readflow takes the ~25 most
+> recently read books per day of window (capped at 200) and lets the targets
+> skip anything that is already up-to-date.
 
 ## Sync
 
@@ -77,8 +77,9 @@ readflow sync
 
 And this will pull recent reads and sync them to the providers configured
 
-Add `--dry-run` to preview what would be synced, without making any
-changes to Anilist or Hardcover:
+Add `--dry-run` to preview what would be synced. It checks what each
+target already knows about your books first, so it only shows the updates
+that would actually happen - nothing is written to Anilist or Hardcover:
 
 ```bash
 readflow sync --dry-run
@@ -90,6 +91,12 @@ readflow sync --dry-run
 >
 > e.g. [hardcover:the-hobbit](https://hardcover.app/books/the-hobbit)
 or [anilist:53390](https://anilist.co/manga/53390/Attack-on-Titan/)
+
+> [!NOTE]
+> Books that readflow creates on your Hardcover account inherit your
+> Hardcover account privacy setting, so private accounts stay private -
+> the same behaviour as [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated).
+> Progress updates to books already on your account don't change their privacy.
 
 ![Calibre-Web Identifier Format](.github/readme/calibreweb-identifier.png)
 ![Calibre Identifier Format](.github/readme/calibre-identifier.png)

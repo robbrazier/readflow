@@ -1,10 +1,15 @@
 package sync
 
 import (
+	"bytes"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/RobBrazier/readflow/internal/source"
 	"github.com/RobBrazier/readflow/internal/target"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 )
 
 type fakeSource struct {
@@ -20,21 +25,33 @@ func (f *fakeSource) GetRecentReads() ([]source.BookContext, error) {
 type fakeTarget struct {
 	name     string
 	eligible bool
-	calls    int
+	// per-call outcomes in order; calls beyond the list report updated
+	results []fakeOutcome
+	calls   int
+}
+
+type fakeOutcome struct {
+	updated bool
+	err     error
 }
 
 func (f *fakeTarget) GetName() string { return f.name }
-func (f *fakeTarget) ShouldProcess(source.BookContext) bool {
-	return f.eligible
+func (f *fakeTarget) ShouldProcess(book source.BookContext) bool {
+	// books named "Ineligible" fail the identifier check, like the
+	// real targets do when an anilist/hardcover id is missing
+	return f.eligible && book.Current.BookName != "Ineligible"
 }
-func (f *fakeTarget) UpdateReadStatus(source.BookContext) error {
+func (f *fakeTarget) UpdateReadStatus(source.BookContext) (bool, error) {
 	f.calls++
-	return nil
+	if f.calls <= len(f.results) {
+		return f.results[f.calls-1].updated, f.results[f.calls-1].err
+	}
+	return true, nil
 }
 
 func pointer[T any](value T) *T { return &value }
 
-func TestSyncActionDryRun(t *testing.T) {
+func TestSyncActionProcessesEligibleBooks(t *testing.T) {
 	reads := []source.BookContext{
 		{Current: source.Book{
 			BookName:        "The Hobbit",
@@ -52,20 +69,73 @@ func TestSyncActionDryRun(t *testing.T) {
 	fake := &fakeTarget{name: "fake", eligible: true}
 	targets := []target.SyncTarget{fake}
 
+	// dry-run still hands every eligible book to the target, which
+	// fetches its own state and decides what it would change
 	action := NewSyncAction(&fakeSource{reads: reads}, targets, true)
-	if _, err := action.Sync(); err != nil {
-		t.Fatalf("Sync() error: %v", err)
-	}
-	if fake.calls != 0 {
-		t.Errorf("expected no target updates in dry-run mode, got %d", fake.calls)
-	}
-
-	action = NewSyncAction(&fakeSource{reads: reads}, targets, false)
-	if _, err := action.Sync(); err != nil {
+	if err := action.Sync(); err != nil {
 		t.Fatalf("Sync() error: %v", err)
 	}
 	if fake.calls != len(reads) {
-		t.Errorf("expected %d target updates, got %d", len(reads), fake.calls)
+		t.Errorf("expected %d books handed to the target in dry-run mode, got %d", len(reads), fake.calls)
+	}
+
+	fake.calls = 0
+	action = NewSyncAction(&fakeSource{reads: reads}, targets, false)
+	if err := action.Sync(); err != nil {
+		t.Fatalf("Sync() error: %v", err)
+	}
+	if fake.calls != len(reads) {
+		t.Errorf("expected %d books handed to the target, got %d", len(reads), fake.calls)
+	}
+}
+
+func TestSyncActionSummary(t *testing.T) {
+	reads := []source.BookContext{
+		{Current: source.Book{BookName: "Updated"}},
+		{Current: source.Book{BookName: "UpToDate"}},
+		{Current: source.Book{BookName: "Failing"}},
+		{Current: source.Book{BookName: "Ineligible"}},
+	}
+
+	var output bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&output)
+	t.Cleanup(func() { log.Logger = previous })
+
+	fake := &fakeTarget{
+		name:     "fake",
+		eligible: true,
+		results: []fakeOutcome{
+			{updated: true},
+			{updated: false},
+			{updated: false, err: errors.New("boom")},
+		},
+	}
+
+	action := NewSyncAction(&fakeSource{reads: reads}, []target.SyncTarget{fake}, false)
+	if err := action.Sync(); err != nil {
+		t.Fatalf("Sync() error: %v", err)
+	}
+
+	summary := &bytes.Buffer{}
+	for _, line := range strings.Split(output.String(), "\n") {
+		if strings.Contains(line, "Sync summary") {
+			summary.WriteString(line)
+		}
+	}
+	want := []string{
+		`"target":"fake"`,
+		`"books":4`,
+		`"updated":1`,
+		`"upToDate":1`,
+		`"failed":1`,
+		`"skipped":1`,
+		`"dryRun":false`,
+	}
+	for _, field := range want {
+		if !strings.Contains(summary.String(), field) {
+			t.Errorf("expected summary to contain %s, got: %s", field, summary.String())
+		}
 	}
 }
 
@@ -78,7 +148,7 @@ func TestSyncActionSkipsIneligibleBooks(t *testing.T) {
 	targets := []target.SyncTarget{fake}
 
 	action := NewSyncAction(&fakeSource{reads: reads}, targets, false)
-	if _, err := action.Sync(); err != nil {
+	if err := action.Sync(); err != nil {
 		t.Fatalf("Sync() error: %v", err)
 	}
 	if fake.calls != 0 {

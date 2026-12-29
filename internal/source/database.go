@@ -110,7 +110,7 @@ func (s *databaseSource) GetRecentReads() ([]BookContext, error) {
 			}
 			context.Previous = previous
 		} else {
-			log.Info().Msg("Skipping retrieval of previous books as this book has no series")
+			log.Debug().Msg("Skipping retrieval of previous books as this book has no series")
 		}
 		recent = append(recent, context)
 	}
