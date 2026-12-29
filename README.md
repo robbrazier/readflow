@@ -27,7 +27,10 @@ Copy [config.example.toml](config.example.toml) to the config location
 (eg. `~/.config/readflow/config.toml`), point `READFLOW_CONFIG` at a
 file anywhere else, or configure everything via environment variables
 (see [Environment Variables](#environment-variables)). If no config
-file exists, readflow creates one from the bundled example on startup.
+file exists, readflow creates one from the current configuration -
+defaults plus any environment variables - on startup. A `.env` file in
+the working directory is also read (like systemd's `EnvironmentFile=`),
+though real environment variables win over it.
 
 ## Sources
 
@@ -192,7 +195,7 @@ future release. They still work, but every run logs a warning - switch to the
 | TARGETS             | anilist,hardcover | `READFLOW_TARGETS`                        |
 | SYNC_DAYS           | 1                 | `READFLOW_SYNC_DAYS`                      |
 | DRY_RUN             | false             | `READFLOW_SYNC_DRYRUN`                    |
-| COLUMN_CHAPTER      | false             | no replacement - superseded by per-source `chapter_column` settings |
+| COLUMN_CHAPTER      | false             | no replacement - superseded by per-source `chapter_column` settings; the value `false` disables chapter counts |
 | DATABASE_CALIBRE    | /data/metadata.db | `READFLOW_SOURCE_DATABASE_CALIBRE`        |
 | DATABASE_CALIBREWEB | /data/app.db      | `READFLOW_SOURCE_DATABASE_CALIBREWEB`     |
 | TOKEN_ANILIST       |                   | `READFLOW_TARGET_ANILIST_TOKEN`           |

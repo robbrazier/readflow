@@ -1,9 +1,11 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/knadh/koanf/parsers/toml/v2"
@@ -20,6 +22,7 @@ const DELIMITER = "."
 var k = koanf.New(DELIMITER)
 
 func Load(filePath string) {
+	loadEnvFile(".env")
 	_ = k.Load(confmap.Provider(map[string]any{
 		"sync.days":      7,
 		"sync.dryrun":    false,
@@ -72,7 +75,7 @@ func Load(filePath string) {
 					}
 					return legacyVar.key, []string{v}
 				}
-				return legacyVar.key, v
+				return legacyVar.key, coerceConfigValue(legacyVar.key, v)
 			}
 			return "", ""
 		},
@@ -105,7 +108,7 @@ func Load(filePath string) {
 			if slices.Contains([]string{"target.enabled"}, k) {
 				return k, []string{v}
 			}
-			return k, v
+			return k, coerceConfigValue(k, v)
 		},
 	}), nil)
 
@@ -115,6 +118,23 @@ func Load(filePath string) {
 	if !fileExists && filePath != "" {
 		bootstrapConfigFile(filePath)
 	}
+}
+
+// coerceConfigValue converts the environment variable values that have
+// non-string config types, so the values survive a round trip through
+// the config file with their types intact
+func coerceConfigValue(key, value string) any {
+	switch key {
+	case "sync.days":
+		if days, err := strconv.Atoi(value); err == nil {
+			return days
+		}
+	case "sync.dryrun":
+		if dryRun, err := strconv.ParseBool(value); err == nil {
+			return dryRun
+		}
+	}
+	return value
 }
 
 func Get() *koanf.Koanf {
@@ -154,6 +174,46 @@ func Set(key string, val any) error {
 	return k.Set(key, val)
 }
 
+// loadEnvFile reads KEY=VALUE pairs from a dotenv-style file - the .env
+// in the working directory by default - and injects anything that isn't
+// already in the environment, so deployment styles that rely on env
+// files (systemd EnvironmentFile=, YunoHost packages) work even when
+// readflow is started without one. Real environment variables always
+// win over the file, and the usual deprecation warnings apply to the
+// legacy variable names inside it
+func loadEnvFile(path string) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Warn().Err(err).Str("file", path).Msg("unable to read the env file")
+		}
+		return
+	}
+	for _, line := range strings.Split(string(content), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		key, value, found := strings.Cut(line, "=")
+		key = strings.TrimSpace(key)
+		value = strings.TrimSpace(value)
+		if key == "" || !found {
+			log.Warn().Str("line", line).Str("file", path).Msg("Skipping malformed line in the env file")
+			continue
+		}
+		if len(value) >= 2 && (value[0] == '"' && value[len(value)-1] == '"' || value[0] == '\'' && value[len(value)-1] == '\'') {
+			value = value[1 : len(value)-1]
+		}
+		// the environment wins over the file, like systemd's
+		// EnvironmentFile behaviour
+		if _, exists := os.LookupEnv(key); !exists {
+			_ = os.Setenv(key, value)
+		}
+	}
+	log.Debug().Str("file", path).Msg("Loaded environment variables from file")
+}
+
 // bootstrapConfigFile writes the effective configuration (defaults
 // plus environment variables) to filePath when no config file exists
 // yet. Deployments configured via environment variables - docker
@@ -162,7 +222,7 @@ func Set(key string, val any) error {
 // later. The variables keep winning over the file until then, so the
 // file is never authoritative while they exist
 func bootstrapConfigFile(filePath string) {
-	content, err := gotoml.Marshal(k.All())
+	content, err := gotoml.Marshal(k.Raw())
 	if err != nil {
 		log.Warn().Err(err).Str("file", filePath).Msg("unable to serialise the configuration")
 		return

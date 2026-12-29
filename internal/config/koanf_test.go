@@ -98,27 +98,6 @@ func TestPrefixedEnvironmentVariables(t *testing.T) {
 // the config path resolution: an explicit READFLOW_CONFIG wins, then
 // READFLOW_CONFIG_DIR, then the /config mount point, then the XDG
 // location
-// Load bootstraps a config file from the embedded example when the
-// path doesn't exist yet, then reads it back like any other config
-func TestLoadCreatesConfigFromExample(t *testing.T) {
-	muteLogger()
-
-	path := filepath.Join(t.TempDir(), "readflow", "config.toml")
-
-	Load(path)
-	if content, err := os.ReadFile(path); err != nil {
-		t.Fatalf("expected the config file to be created: %v", err)
-	} else if !strings.Contains(string(content), `[source]`) {
-		t.Errorf("expected the created config to be the example, got: %s", content)
-	}
-
-	// a second load reads the created file like any other
-	Load(path)
-	if calibre := Get().String("source.database.calibre"); calibre != "/path/to/metadata.db" {
-		t.Errorf("expected the created config to be loaded, got calibre %q", calibre)
-	}
-}
-
 func TestDefaultConfigPath(t *testing.T) {
 	t.Setenv("READFLOW_CONFIG", "/opt/readflow/config.toml")
 	if path := DefaultConfigPath(); path != "/opt/readflow/config.toml" {
@@ -159,6 +138,91 @@ func TestDefaultConfigPath(t *testing.T) {
 	}
 	if path := DefaultConfigPath(); path == dockerConfigPath {
 		t.Errorf("expected a directory to be ignored, got %q", path)
+	}
+}
+
+// Load bootstraps a config file from the effective configuration (the
+// defaults plus environment variables) when the path doesn't exist yet
+func TestLoadCreatesConfigFromEnvironment(t *testing.T) {
+	muteLogger()
+
+	path := filepath.Join(t.TempDir(), "readflow", "config.toml")
+	t.Setenv("SOURCE", "cwa")
+	t.Setenv("SYNC_DAYS", "3")
+	t.Setenv("TOKEN_HARDCOVER", "token-value")
+	t.Setenv("READFLOW_SOURCE_DATABASE_CALIBREWEB", "app.db")
+
+	Load(path)
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("expected the config file to be created: %v", err)
+	}
+	for _, want := range []string{
+		"enabled = 'cwa'",
+		"days = 3",
+		"token = 'token-value'",
+		"calibre_web = 'app.db'",
+	} {
+		if !strings.Contains(string(content), want) {
+			t.Errorf("expected the created config to contain %q, got:\n%s", want, content)
+		}
+	}
+
+	// the created file is read back on the next load, and environment
+	// variables keep winning over it while they exist
+	Load(path)
+	if token := Get().String("target.hardcover.token"); token != "token-value" {
+		t.Errorf("expected the created config to be readable, got token %q", token)
+	}
+
+	// an existing file is left alone, even when the environment could
+	// have provided new values
+	before, _ := os.ReadFile(path)
+	t.Setenv("SYNC_DAYS", "9")
+	Load(path)
+	after, _ := os.ReadFile(path)
+	if string(before) != string(after) {
+		t.Errorf("expected the existing config file to be untouched, was:\n%s\nnow:\n%s", before, after)
+	}
+	if days := Get().Int("sync.days"); days != 9 {
+		t.Errorf("expected the environment to win over the file, got days %d", days)
+	}
+}
+
+// a .env file in the working directory feeds the environment, without
+// overriding real environment variables
+func TestEnvFile(t *testing.T) {
+	muteLogger()
+
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.WriteFile(".env", []byte(`
+# a comment
+TOKEN_HARDCOVER=from-env-file
+SYNC_DAYS=5
+export DRY_RUN=true
+`), 0o600); err != nil {
+		t.Fatalf("write .env: %v", err)
+	}
+
+	Load("")
+
+	if token := Get().String("target.hardcover.token"); token != "from-env-file" {
+		t.Errorf("expected the env file to feed the token, got %q", token)
+	}
+	if days := Get().Int("sync.days"); days != 5 {
+		t.Errorf("expected the env file to feed sync.days, got %d", days)
+	}
+	if !Get().Bool("sync.dryrun") {
+		t.Error("expected the env file to feed sync.dryrun")
+	}
+
+	// real environment variables win over the file
+	t.Setenv("TOKEN_HARDCOVER", "from-environment")
+	Load("")
+	if token := Get().String("target.hardcover.token"); token != "from-environment" {
+		t.Errorf("expected the environment to win over the env file, got %q", token)
 	}
 }
 
