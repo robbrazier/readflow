@@ -1,0 +1,23 @@
+[source]
+enabled = "database"
+
+[source.database]
+calibre = "/path/to/metadata.db"
+calibre_web = "/path/to/app.db"
+chapter_column = "custom_column_1"
+
+# For Calibre-Web Automated 5.0+ you can use the server's JSON API instead of
+# mounting the sqlite files - swap the enabled value above for "cwa" and use:
+# [source.cwa]
+# url = "https://calibre-web.example.com"
+# username = "your-cwa-username"
+# password = "your-cwa-password"
+# chapter_column = "chapters" # optional custom column *label* for chapter counts
+
+[target]
+enabled = ["hardcover"]
+hardcover = { token = "token without Bearer from https://hardcover.app/account/api/keys/new?scope=read%3Acatalog+read%3Alibrary+read%3Ame%3Acontent+write%3Alibrary" }
+anilist = { token = "token from https://anilist.co/api/v2/oauth/authorize?client_id=21288&response_type=token" }
+
+[sync]
+days = 1

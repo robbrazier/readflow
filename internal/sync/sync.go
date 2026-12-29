@@ -5,29 +5,29 @@ import (
 
 	"github.com/RobBrazier/readflow/internal/source"
 	"github.com/RobBrazier/readflow/internal/target"
-	"github.com/charmbracelet/log"
-	"github.com/spf13/cobra"
+	"github.com/rs/zerolog/log"
 )
 
-type SyncResult struct {
-	Name string
-}
-
 type SyncAction interface {
-	Sync() ([]SyncResult, error)
+	Sync() error
 }
 
 type syncAction struct {
-	log     *log.Logger
 	targets []target.SyncTarget
 	source  source.Source
+	dryRun  bool
 }
 
-func (a *syncAction) Sync() ([]SyncResult, error) {
-	// if the chapters column doesn't exist in config, fetch the name and store it
-	a.source.Init()
+func (a *syncAction) Sync() error {
+	if a.dryRun {
+		log.Info().Msg("Running sync (dry run - no changes will be made)")
+	} else {
+		log.Info().Msg("Running sync")
+	}
 	recentReads, err := a.source.GetRecentReads()
-	cobra.CheckErr(err)
+	if err != nil {
+		return err
+	}
 	var wg sync.WaitGroup
 	for _, t := range a.targets {
 		wg.Add(1)
@@ -35,29 +35,58 @@ func (a *syncAction) Sync() ([]SyncResult, error) {
 	}
 
 	wg.Wait()
-	return []SyncResult{}, nil
+	return nil
 }
 
-func (a *syncAction) processTarget(t target.SyncTarget, reads []source.BookContext, wg *sync.WaitGroup) {
+func (a *syncAction) processTarget(
+	t target.SyncTarget,
+	reads []source.BookContext,
+	wg *sync.WaitGroup,
+) {
 	defer wg.Done()
+
+	updated, upToDate, failed, skipped := 0, 0, 0, 0
 	for _, book := range reads {
 		name := book.Current.BookName
-		log := log.With("target", t.GetName(), "book", name)
+		log := log.With().Str("target", t.GetName()).Str("book", name).Logger()
 		if !t.ShouldProcess(book) {
-			log.Debug("Skipping processing of ineligible book")
+			skipped++
+			log.Debug().Msg("Skipping processing of ineligible book")
 			continue
 		}
-		log.Info("Processing")
-		err := t.UpdateReadStatus(book)
+		// the target logs the single summary line for this book, and
+		// reports the outcome
+		outcome, err := t.UpdateReadStatus(book)
 		if err != nil {
-			log.Error("failed to update reading status", "error", err)
+			failed++
+			log.Error().Err(err).Msg("failed to update reading status")
+			continue
+		}
+		switch outcome {
+		case target.OutcomeUpdated:
+			updated++
+		case target.OutcomeUpToDate:
+			upToDate++
+		case target.OutcomeSkipped:
+			skipped++
 		}
 	}
+
+	log.Info().
+		Str("target", t.GetName()).
+		Int("books", len(reads)).
+		Int("updated", updated).
+		Int("upToDate", upToDate).
+		Int("failed", failed).
+		Int("skipped", skipped).
+		Bool("dryRun", a.dryRun).
+		Msg("Sync summary")
 }
 
-func NewSyncAction(enabledSource source.Source, targets []target.SyncTarget) SyncAction {
+func NewSyncAction(enabledSource source.Source, targets []target.SyncTarget, dryRun bool) SyncAction {
 	return &syncAction{
 		targets: targets,
 		source:  enabledSource,
+		dryRun:  dryRun,
 	}
 }

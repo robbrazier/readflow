@@ -3,10 +3,25 @@ operations:
   - queries.gql
   - mutations.gql
 generated: ../../internal/target/hardcover/generated.go
+casing:
+  default: auto_camel_case
+  all_enums: default
 bindings:
+  bigint:
+    type: int64
   citext:
     type: string
+  float:
+    type: float32
+  json:
+    type: map[string]interface{}
+  jsonb:
+    type: map[string]interface{}
+  smallint:
+    type: int
   timestamp:
+    type: time.Time
+  timestamptz:
     type: time.Time
   date:
     type: time.Time

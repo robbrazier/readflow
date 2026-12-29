@@ -8,31 +8,24 @@ import (
 	"github.com/Khan/genqlient/graphql"
 )
 
-// GetCurrentUserResponse is returned by GetCurrentUser on success.
-type GetCurrentUserResponse struct {
-	// Get the currently authenticated user
-	Viewer GetCurrentUserViewerUser `json:"Viewer"`
+// Date object that allows for incomplete date values (fuzzy)
+type FuzzyDateInput struct {
+	// Numeric Year (2017)
+	Year int `json:"year"`
+	// Numeric Month (3)
+	Month int `json:"month"`
+	// Numeric Day (24)
+	Day int `json:"day"`
 }
 
-// GetViewer returns GetCurrentUserResponse.Viewer, and is useful for accessing the field via an interface.
-func (v *GetCurrentUserResponse) GetViewer() GetCurrentUserViewerUser { return v.Viewer }
+// GetYear returns FuzzyDateInput.Year, and is useful for accessing the field via an interface.
+func (v *FuzzyDateInput) GetYear() int { return v.Year }
 
-// GetCurrentUserViewerUser includes the requested fields of the GraphQL type User.
-// The GraphQL type's documentation follows.
-//
-// A user
-type GetCurrentUserViewerUser struct {
-	// The id of the user
-	Id int `json:"id"`
-	// The name of the user
-	Name string `json:"name"`
-}
+// GetMonth returns FuzzyDateInput.Month, and is useful for accessing the field via an interface.
+func (v *FuzzyDateInput) GetMonth() int { return v.Month }
 
-// GetId returns GetCurrentUserViewerUser.Id, and is useful for accessing the field via an interface.
-func (v *GetCurrentUserViewerUser) GetId() int { return v.Id }
-
-// GetName returns GetCurrentUserViewerUser.Name, and is useful for accessing the field via an interface.
-func (v *GetCurrentUserViewerUser) GetName() string { return v.Name }
+// GetDay returns FuzzyDateInput.Day, and is useful for accessing the field via an interface.
+func (v *FuzzyDateInput) GetDay() int { return v.Day }
 
 // GetUserMediaByIdMedia includes the requested fields of the GraphQL type Media.
 // The GraphQL type's documentation follows.
@@ -126,6 +119,15 @@ const (
 	MediaListStatusRepeating MediaListStatus = "REPEATING"
 )
 
+var AllMediaListStatus = []MediaListStatus{
+	MediaListStatusCurrent,
+	MediaListStatusPlanning,
+	MediaListStatusCompleted,
+	MediaListStatusDropped,
+	MediaListStatusPaused,
+	MediaListStatusRepeating,
+}
+
 // UpdateProgressResponse is returned by UpdateProgress on success.
 type UpdateProgressResponse struct {
 	// Create or update a media list entry
@@ -185,6 +187,8 @@ type __UpdateProgressInput struct {
 	Progress        int             `json:"progress"`
 	ProgressVolumes int             `json:"progressVolumes"`
 	Status          MediaListStatus `json:"status"`
+	StartedAt       *FuzzyDateInput `json:"startedAt"`
+	CompletedAt     *FuzzyDateInput `json:"completedAt"`
 }
 
 // GetMediaId returns __UpdateProgressInput.MediaId, and is useful for accessing the field via an interface.
@@ -199,39 +203,13 @@ func (v *__UpdateProgressInput) GetProgressVolumes() int { return v.ProgressVolu
 // GetStatus returns __UpdateProgressInput.Status, and is useful for accessing the field via an interface.
 func (v *__UpdateProgressInput) GetStatus() MediaListStatus { return v.Status }
 
-// The query or mutation executed by GetCurrentUser.
-const GetCurrentUser_Operation = `
-query GetCurrentUser {
-	Viewer {
-		id
-		name
-	}
-}
-`
+// GetStartedAt returns __UpdateProgressInput.StartedAt, and is useful for accessing the field via an interface.
+func (v *__UpdateProgressInput) GetStartedAt() *FuzzyDateInput { return v.StartedAt }
 
-func GetCurrentUser(
-	ctx_ context.Context,
-	client_ graphql.Client,
-) (*GetCurrentUserResponse, error) {
-	req_ := &graphql.Request{
-		OpName: "GetCurrentUser",
-		Query:  GetCurrentUser_Operation,
-	}
-	var err_ error
+// GetCompletedAt returns __UpdateProgressInput.CompletedAt, and is useful for accessing the field via an interface.
+func (v *__UpdateProgressInput) GetCompletedAt() *FuzzyDateInput { return v.CompletedAt }
 
-	var data_ GetCurrentUserResponse
-	resp_ := &graphql.Response{Data: &data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return &data_, err_
-}
-
-// The query or mutation executed by GetUserMediaById.
+// The query executed by GetUserMediaById.
 const GetUserMediaById_Operation = `
 query GetUserMediaById ($mediaId: Int) {
 	Media(id: $mediaId, type: MANGA) {
@@ -253,7 +231,7 @@ func GetUserMediaById(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	mediaId int,
-) (*GetUserMediaByIdResponse, error) {
+) (data_ *GetUserMediaByIdResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetUserMediaById",
 		Query:  GetUserMediaById_Operation,
@@ -261,10 +239,9 @@ func GetUserMediaById(
 			MediaId: mediaId,
 		},
 	}
-	var err_ error
 
-	var data_ GetUserMediaByIdResponse
-	resp_ := &graphql.Response{Data: &data_}
+	data_ = &GetUserMediaByIdResponse{}
+	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
 		ctx_,
@@ -272,13 +249,13 @@ func GetUserMediaById(
 		resp_,
 	)
 
-	return &data_, err_
+	return data_, err_
 }
 
-// The query or mutation executed by UpdateProgress.
+// The mutation executed by UpdateProgress.
 const UpdateProgress_Operation = `
-mutation UpdateProgress ($mediaId: Int, $progress: Int, $progressVolumes: Int, $status: MediaListStatus) {
-	SaveMediaListEntry(progress: $progress, progressVolumes: $progressVolumes, mediaId: $mediaId, status: $status) {
+mutation UpdateProgress ($mediaId: Int, $progress: Int, $progressVolumes: Int, $status: MediaListStatus, $startedAt: FuzzyDateInput, $completedAt: FuzzyDateInput) {
+	SaveMediaListEntry(progress: $progress, progressVolumes: $progressVolumes, mediaId: $mediaId, status: $status, startedAt: $startedAt, completedAt: $completedAt) {
 		id
 		mediaId
 		progress
@@ -295,7 +272,9 @@ func UpdateProgress(
 	progress int,
 	progressVolumes int,
 	status MediaListStatus,
-) (*UpdateProgressResponse, error) {
+	startedAt *FuzzyDateInput,
+	completedAt *FuzzyDateInput,
+) (data_ *UpdateProgressResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UpdateProgress",
 		Query:  UpdateProgress_Operation,
@@ -304,12 +283,13 @@ func UpdateProgress(
 			Progress:        progress,
 			ProgressVolumes: progressVolumes,
 			Status:          status,
+			StartedAt:       startedAt,
+			CompletedAt:     completedAt,
 		},
 	}
-	var err_ error
 
-	var data_ UpdateProgressResponse
-	resp_ := &graphql.Response{Data: &data_}
+	data_ = &UpdateProgressResponse{}
+	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
 		ctx_,
@@ -317,5 +297,5 @@ func UpdateProgress(
 		resp_,
 	)
 
-	return &data_, err_
+	return data_, err_
 }

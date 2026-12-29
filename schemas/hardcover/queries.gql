@@ -1,34 +1,75 @@
-query GetCurrentUser {
+query GetAccountPrivacy {
   me {
-    name
-    username
+    account_privacy_setting_id
   }
 }
 
-query GetUserBooksBySlug($slug: String) {
+query GetUserBookByEditionAndBookId($edition: Int!, $bookId: Int!) {
+  me {
+    user_books(where: {_or: [{edition_id: {_eq: $edition}}, {book: {id: {_eq: $bookId}}}]}) {
+      ...userBookFields
+    }
+  }
+}
+
+query GetUserBookByEdition($edition: Int!) {
+  me {
+    user_books(where: {edition_id: {_eq: $edition}}) {
+      ...userBookFields
+    }
+  }
+}
+
+query GetUserBookByBookId($bookId: Int!) {
+  me {
+    user_books(where: {book: {id: {_eq: $bookId}}}) {
+      ...userBookFields
+    }
+  }
+}
+
+query GetUserBookBySlug($slug: String!) {
   me {
     user_books(where: {book: {slug: {_eq: $slug}}}) {
-      status_id
-      book_id
-      book {
-        slug
-        title
-      }
-      edition {
-        id
-        pages
-      }
-      user_book_reads(order_by: {started_at: desc}, limit: 1) {
-        id
-        progress
-        progress_pages
-        started_at
-        finished_at
-        edition {
-          id
-          pages
-        }
-      }
+      ...userBookFields
+    }
+  }
+}
+
+query GetBookIdBySlug($slug: String!) {
+  books(where: {slug: {_eq: $slug}}) {
+    id
+  }
+}
+
+query GetBookIdByEdition($editionId: Int!) {
+  editions(where: {id: {_eq: $editionId}}) {
+    book_id
+  }
+}
+
+fragment userBookFields on user_books {
+  id
+  status_id
+  book_id
+  book {
+    id
+    slug
+    title
+  }
+  edition {
+    id
+    pages
+  }
+  user_book_reads(order_by: {started_at: desc}, limit: 1) {
+    id
+    progress
+    progress_pages
+    started_at
+    finished_at
+    edition {
+      id
+      pages
     }
   }
 }

@@ -2,25 +2,27 @@ package target
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/Khan/genqlient/graphql"
 	"github.com/RobBrazier/readflow/internal/config"
 	"github.com/RobBrazier/readflow/internal/source"
 	"github.com/RobBrazier/readflow/internal/target/anilist"
-	"github.com/charmbracelet/log"
-	"github.com/spf13/cobra"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 )
 
-//go:generate go run github.com/Khan/genqlient ../../schemas/anilist/genqlient.yaml
+//go:generate go tool genqlient ../../schemas/anilist/genqlient.yaml
 
 type AnilistTarget struct {
 	GraphQLTarget
 	Target
 	client graphql.Client
 	ctx    context.Context
-	log    *log.Logger
+	log    zerolog.Logger
 }
 
 func dereferenceDefault[T any](pointer *T, defaultValue T) T {
@@ -30,8 +32,21 @@ func dereferenceDefault[T any](pointer *T, defaultValue T) T {
 	return *pointer
 }
 
-func (t AnilistTarget) Login() (string, error) {
-	return "https://anilist.co/api/v2/oauth/authorize?client_id=21288&response_type=token", nil
+// fuzzyDate converts a timestamp into Anilist's fuzzy date input; nil
+// when the time is unknown, which leaves whatever Anilist has alone
+func fuzzyDate(t time.Time) *anilist.FuzzyDateInput {
+	if t.IsZero() {
+		return nil
+	}
+	return &anilist.FuzzyDateInput{
+		Year:  t.Year(),
+		Month: int(t.Month()),
+		Day:   t.Day(),
+	}
+}
+
+func fuzzyDateString(date *anilist.FuzzyDateInput) string {
+	return fmt.Sprintf("%04d-%02d-%02d", date.Year, date.Month, date.Day)
 }
 
 func (t *AnilistTarget) getClient() graphql.Client {
@@ -42,7 +57,9 @@ func (t *AnilistTarget) getClient() graphql.Client {
 }
 
 func (t AnilistTarget) GetToken() string {
-	return config.GetTokens().Anilist
+	// note: the anilist token is read from target.anilist.token;
+	// this used to point at the hardcover token by mistake
+	return config.Get().String("target.anilist.token")
 }
 
 func (t AnilistTarget) ShouldProcess(book source.BookContext) bool {
@@ -56,19 +73,16 @@ func (t AnilistTarget) ShouldProcess(book source.BookContext) bool {
 	return true
 }
 
-func (t *AnilistTarget) GetCurrentUser() string {
-	response, err := anilist.GetCurrentUser(t.ctx, t.getClient())
-	cobra.CheckErr(err)
-	return response.Viewer.Name
-}
-
 func (t *AnilistTarget) getLocalVolumes(book source.Book, maxVolumes int) int {
 	// lets just assume it's volume 1 if the pointer is null (i.e. no series)
 	volume := dereferenceDefault(book.BookSeriesIndex, 1)
 
 	if maxVolumes > 0 && volume > maxVolumes {
-		t.log.Warn("Volume number exceeds the volume count on anilist - capping value", "book", book.BookName, "volume", volume, "max", maxVolumes)
-
+		t.log.Warn().
+			Str("book", book.BookName).
+			Int("volume", volume).
+			Int("max", maxVolumes).
+			Msg("Volume number exceeds the volume count on anilist - capping value")
 	}
 
 	return volume
@@ -93,27 +107,38 @@ func (t *AnilistTarget) getEstimatedNewChapterCount(book source.BookContext, max
 
 	estimatedChapter := localPreviousChapters + latestVolumeChapter
 
-	t.log.Debug("Estimated current chapter", "book", book.Current.BookName, "progress", progress, "chapter", estimatedChapter)
+	log := t.log.With().Str("book", book.Current.BookName).Logger()
+
+	log.Debug().
+		Float64("progress", progress).
+		Int("chapter", estimatedChapter).
+		Msg("Estimated current chapter")
 
 	if maxChapters > 0 && estimatedChapter > maxChapters {
-		t.log.Warn("Estimated chapter exceeds the chapter count on anilist - capping value", "book", book.Current.BookName, "estimated", estimatedChapter, "max", maxChapters)
+		log.Warn().
+			Int("estimated", estimatedChapter).
+			Int("max", maxChapters).
+			Msg("Estimated chapter exceeds the chapter count on anilist - capping value")
 		estimatedChapter = maxChapters
 	}
 
 	return estimatedChapter
 }
 
-func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) error {
+// UpdateReadStatus brings Anilist in line with the local progress. It
+// returns whether the book needed updating (true also for the mutation
+// dry-run would have sent), and any error encountered.
+func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (Outcome, error) {
 	anilistId, err := strconv.Atoi(*book.Current.AnilistID)
 	if err != nil {
-		t.log.Error("Invalid anilist id", "id", *book.Current.AnilistID)
-		return err
+		t.log.Error().Str("id", *book.Current.AnilistID).Msg("Invalid anilist id")
+		return OutcomeUpdated, err
 	}
 	ctx := t.ctx
 	client := t.getClient()
 	current, err := anilist.GetUserMediaById(ctx, client, anilistId)
 	if err != nil {
-		return err
+		return OutcomeUpdated, err
 	}
 
 	bookName := book.Current.BookName
@@ -121,6 +146,7 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) error {
 	maxVolumes := current.Media.Volumes
 	maxChapters := current.Media.Chapters
 	status := current.Media.MediaListEntry.Status
+	entryExisted := status != ""
 
 	remoteVolumes := current.Media.MediaListEntry.ProgressVolumes
 	remoteChapters := current.Media.MediaListEntry.Progress
@@ -128,38 +154,81 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) error {
 	localVolumes := t.getLocalVolumes(book.Current, maxVolumes)
 	estimatedChapter := t.getEstimatedNewChapterCount(book, maxChapters)
 
+	log := t.log.With().Str("book", bookName).Logger()
+
 	if localVolumes <= remoteVolumes && estimatedChapter <= remoteChapters {
-		t.log.
-			With("book", bookName, "title", title).
-			Info("Skipping update as target is already up-to-date")
-		return nil
+		log.Info().
+			Str("title", title).
+			Int("remoteVolume", remoteVolumes).
+			Int("remoteChapter", remoteChapters).
+			Msg("Up to date")
+		return OutcomeUpToDate, nil
 	}
-	if status == "" {
+	// pushing progress means the book is being read again: paused, dropped
+	// and planning entries (and entries not on the list at all) move back
+	// to reading. Repeating entries keep their status (a re-read is already
+	// active), and finishing a book still becomes completed below
+	if status != anilist.MediaListStatusCurrent &&
+		status != anilist.MediaListStatusRepeating &&
+		status != anilist.MediaListStatusCompleted {
 		status = anilist.MediaListStatusCurrent
 	}
 	if estimatedChapter == maxChapters {
 		status = anilist.MediaListStatusCompleted
 	}
-	t.log.Info("Updating progress for", "book", bookName, "volume", localVolumes, "chapter", estimatedChapter)
-	_, err = anilist.UpdateProgress(ctx, client, anilistId, estimatedChapter, localVolumes, status)
-	if err != nil {
-		t.log.Error("error updating progress", "error", err)
-		return err
+
+	// dates come from the source when it knows them: an entry that
+	// doesn't exist yet starts when the user started reading, and
+	// finishing records the source's finished time; existing entries
+	// keep their started date
+	var startedAt, completedAt *anilist.FuzzyDateInput
+	if !entryExisted {
+		startedAt = fuzzyDate(sourceStarted(book.Current))
+	}
+	if status == anilist.MediaListStatusCompleted {
+		completedAt = fuzzyDate(sourceFinished(book.Current))
 	}
 
-	return nil
+	// the single info line per book carries the outcome; the dates
+	// show up when the source knows them
+	logProgress := func(message string) {
+		event := log.Info().
+			Str("title", title).
+			Str("status", string(status)).
+			Int("volume", localVolumes).
+			Int("chapter", estimatedChapter)
+		if startedAt != nil {
+			event.Str("startedAt", fuzzyDateString(startedAt))
+		}
+		if completedAt != nil {
+			event.Str("completedAt", fuzzyDateString(completedAt))
+		}
+		event.Msg(message)
+	}
+
+	if t.DryRun {
+		logProgress("Would update progress")
+		return OutcomeUpdated, nil
+	}
+
+	_, err = anilist.UpdateProgress(ctx, client, anilistId, estimatedChapter, localVolumes, status, startedAt, completedAt)
+	if err != nil {
+		log.Error().Err(err).Msg("error updating progress")
+		return OutcomeUpdated, err
+	}
+
+	logProgress("Updated progress")
+
+	return OutcomeUpdated, nil
 }
 
-func NewAnilistTarget() SyncTarget {
+func NewAnilistTarget(ctx context.Context, dryRun bool) SyncTarget {
 	name := "anilist"
-	logger := log.WithPrefix(name)
+	logger := log.With().Str("target", name).Logger()
 	target := &AnilistTarget{
-		ctx: context.Background(),
-		log: logger,
-		Target: Target{
-			Name:   name,
-			ApiUrl: "https://graphql.anilist.co",
-		},
+		ctx:    ctx,
+		log:    logger,
+		Target: Target{Name: name, ApiUrl: "https://graphql.anilist.co", DryRun: dryRun},
 	}
 	return target
 }
