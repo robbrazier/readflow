@@ -41,11 +41,35 @@ func TestLegacyEnvironmentVariablesStillMap(t *testing.T) {
 	}
 }
 
+func TestLegacyDatabaseEnvironmentVariables(t *testing.T) {
+	muteLogger()
+
+	t.Setenv("DATABASE_CALIBRE", "metadata.db")
+	t.Setenv("DATABASE_CALIBREWEB", "app.db")
+	t.Setenv("COLUMN_CHAPTER", "custom_column_1")
+
+	Load("")
+
+	if calibre := Get().String("source.database.calibre"); calibre != "metadata.db" {
+		t.Errorf("expected source.database.calibre to be metadata.db, got %q", calibre)
+	}
+	if web := Get().String("source.database.calibre_web"); web != "app.db" {
+		t.Errorf("expected source.database.calibre_web to be app.db, got %q", web)
+	}
+	// COLUMN_CHAPTER was always the database source's chapter column
+	if column := Get().String("source.database.chapter_column"); column != "custom_column_1" {
+		t.Errorf("expected source.database.chapter_column to be custom_column_1, got %q", column)
+	}
+}
+
 func TestPrefixedEnvironmentVariables(t *testing.T) {
 	muteLogger()
 
 	t.Setenv("READFLOW_SOURCE", "cwa")
 	t.Setenv("READFLOW_SYNC_DAYS", "14")
+	t.Setenv("READFLOW_SOURCE_DATABASE_CALIBRE", "metadata.db")
+	t.Setenv("READFLOW_SOURCE_DATABASE_CALIBREWEB", "app.db")
+	t.Setenv("READFLOW_SOURCE_DATABASE_CHAPTER_COLUMN", "custom_column_1")
 
 	Load("")
 
@@ -54,6 +78,17 @@ func TestPrefixedEnvironmentVariables(t *testing.T) {
 	}
 	if days := Get().Int("sync.days"); days != 14 {
 		t.Errorf("expected sync.days to be 14, got %d", days)
+	}
+	// keys containing underscores inside a segment must survive the
+	// blanket underscore-to-dot rule
+	if calibre := Get().String("source.database.calibre"); calibre != "metadata.db" {
+		t.Errorf("expected source.database.calibre to be metadata.db, got %q", calibre)
+	}
+	if web := Get().String("source.database.calibre_web"); web != "app.db" {
+		t.Errorf("expected source.database.calibre_web to be app.db, got %q", web)
+	}
+	if column := Get().String("source.database.chapter_column"); column != "custom_column_1" {
+		t.Errorf("expected source.database.chapter_column to be custom_column_1, got %q", column)
 	}
 }
 

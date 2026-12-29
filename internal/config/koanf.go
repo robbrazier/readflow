@@ -46,7 +46,7 @@ func Load(filePath string) {
 				"TARGETS":             {"target.enabled", "READFLOW_TARGETS", true},
 				"SYNC_DAYS":           {"sync.days", "READFLOW_SYNC_DAYS", false},
 				"DRY_RUN":             {"sync.dryrun", "READFLOW_SYNC_DRYRUN", false},
-				"COLUMN_CHAPTER":      {"source.chapter_column", "source.<source>.chapter_column", false},
+				"COLUMN_CHAPTER":      {"source.database.chapter_column", "READFLOW_SOURCE_DATABASE_CHAPTER_COLUMN", false},
 				"DATABASE_CALIBRE":    {"source.database.calibre", "READFLOW_SOURCE_DATABASE_CALIBRE", false},
 				"DATABASE_CALIBREWEB": {"source.database.calibre_web", "READFLOW_SOURCE_DATABASE_CALIBREWEB", false},
 				"TOKEN_ANILIST":       {"target.anilist.token", "READFLOW_TARGET_ANILIST_TOKEN", false},
@@ -83,6 +83,14 @@ func Load(filePath string) {
 				k = "source.enabled"
 			case "targets":
 				k = "target.enabled"
+			// keys that contain underscores inside a segment can't be
+			// derived by the blanket underscore rule above
+			case "source.database.calibreweb":
+				k = "source.database.calibre_web"
+			case "source.database.chapter.column":
+				k = "source.database.chapter_column"
+			case "source.cwa.chapter.column":
+				k = "source.cwa.chapter_column"
 			}
 			if strings.Contains(v, ",") {
 				return k, strings.Split(v, ",")
