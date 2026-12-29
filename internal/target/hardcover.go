@@ -27,7 +27,10 @@ type HardcoverTarget struct {
 	// the account's privacy setting, fetched once per run and passed to
 	// the writes that create books, so readflow follows the user's choice
 	privacy *int
-	log     zerolog.Logger
+	// remote state prefetched by Prepare: source book id → the user's
+	// book row, so the per-book pass needs no lookups
+	books map[int]*hardcoverProgress
+	log   zerolog.Logger
 }
 
 type hardcoverProgress struct {
@@ -50,6 +53,115 @@ func (t *HardcoverTarget) getClient() graphql.Client {
 		t.client = t.GraphQLTarget.getClient(t.ApiUrl, t.GetToken())
 	}
 	return t.client
+}
+
+// Prepare prefetches the user's book rows for every eligible book in
+// one batched lookup (one request for the whole run), matching rows
+// back to calibre books on their identifiers
+func (t *HardcoverTarget) Prepare(books []source.BookContext) error {
+	t.books = map[int]*hardcoverProgress{}
+
+	identifiers := map[int]hardcoverIdentifiers{}
+	slugs, bookIds, editionIds := []string{}, []int{}, []int{}
+	for _, book := range books {
+		ids := t.parseHardcoverIdentifiers(book.Current)
+		if !ids.present() {
+			continue
+		}
+		if ids.slug != nil {
+			slugs = append(slugs, *ids.slug)
+		}
+		if ids.bookID != nil {
+			bookIds = append(bookIds, *ids.bookID)
+		}
+		if ids.editionID != nil {
+			editionIds = append(editionIds, *ids.editionID)
+		}
+		identifiers[book.Current.BookID] = ids
+	}
+	if len(identifiers) == 0 {
+		return nil
+	}
+
+	response, err := hardcover.GetUserBooksBatch(t.ctx, t.getClient(), slugs, bookIds, editionIds)
+	if err != nil {
+		return err
+	}
+	var bySlug, byBookId, byEdition []hardcover.UserBook
+	if me := response.GetMe(); len(me) > 0 {
+		bySlug = hardcover.AsUserBooks(me[0].GetBySlug())
+		byBookId = hardcover.AsUserBooks(me[0].GetByBookId())
+		byEdition = hardcover.AsUserBooks(me[0].GetByEdition())
+	}
+	for bookId, ids := range identifiers {
+		if progress := matchUserBook(byEdition, byBookId, bySlug, ids); progress != nil {
+			t.books[bookId] = progress
+		}
+	}
+	t.log.Debug().
+		Int("books", len(identifiers)).
+		Int("tracked", len(t.books)).
+		Msg("Prefetched hardcover state")
+	return nil
+}
+
+// matchUserBook finds the user's book for a calibre book among the
+// prefetched rows. Edition and book id are preferred; with both, either
+// may match, since a user has a book once, in the edition they picked,
+// which may not be ours. The slug is the fallback
+func matchUserBook(byEdition, byBookId, bySlug []hardcover.UserBook, ids hardcoverIdentifiers) *hardcoverProgress {
+	if ids.editionID != nil {
+		for _, userBook := range byEdition {
+			if userBook.GetEdition().Id == *ids.editionID {
+				return userBookProgress(userBook)
+			}
+		}
+	}
+	if ids.bookID != nil {
+		for _, userBook := range byBookId {
+			if userBook.GetBookId() == *ids.bookID {
+				return userBookProgress(userBook)
+			}
+		}
+	}
+	if ids.slug != nil {
+		for _, userBook := range bySlug {
+			if userBook.GetBook().Slug == *ids.slug {
+				return userBookProgress(userBook)
+			}
+		}
+	}
+	return nil
+}
+
+// userBookProgress turns a prefetched user_books row into the state the
+// update logic needs
+func userBookProgress(userBook hardcover.UserBook) *hardcoverProgress {
+	result := &hardcoverProgress{
+		bookId:     userBook.GetBookId(),
+		userBookId: userBook.GetId(),
+		status:     userBook.GetStatusId(),
+		pages:      userBook.GetEdition().Pages,
+		edition:    userBook.GetEdition().Id,
+	}
+
+	reads := userBook.GetUserBookReads()
+	if len(reads) == 0 {
+		// book hasn't been started yet - assuming 0 progress
+		return result
+	}
+	read := reads[0]
+	id := read.Id
+	result.readId = &id
+	if read.Edition.Id != 0 {
+		result.edition = read.Edition.Id
+		result.pages = read.Edition.Pages
+	}
+
+	result.startTime = &read.StartedAt
+	progress := read.Progress
+	result.progress = progress
+	return result
 }
 
 // getPrivacySetting returns the account's privacy setting id, fetched once
@@ -123,77 +235,6 @@ func (t *HardcoverTarget) parseHardcoverIdentifiers(book source.Book) hardcoverI
 func (t HardcoverTarget) ShouldProcess(book source.BookContext) bool {
 	ids := t.parseHardcoverIdentifiers(book.Current)
 	return ids.present()
-}
-
-// getCurrentBookProgress looks up the user's book, matching on whichever
-// identifiers the calibre book carries. Edition and book id are preferred;
-// with both, either may match, since a user has a book once, in the edition
-// they picked, which may not be ours
-func (t *HardcoverTarget) getCurrentBookProgress(ids hardcoverIdentifiers) (*hardcoverProgress, error) {
-	ctx := t.ctx
-	client := t.getClient()
-
-	var books []hardcover.UserBook
-	var err error
-	switch {
-	case ids.editionID != nil && ids.bookID != nil:
-		response, lookupErr := hardcover.GetUserBookByEditionAndBookId(ctx, client, *ids.editionID, *ids.bookID)
-		err = lookupErr
-		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
-		}
-	case ids.editionID != nil:
-		response, lookupErr := hardcover.GetUserBookByEdition(ctx, client, *ids.editionID)
-		err = lookupErr
-		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
-		}
-	case ids.bookID != nil:
-		response, lookupErr := hardcover.GetUserBookByBookId(ctx, client, *ids.bookID)
-		err = lookupErr
-		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
-		}
-	default:
-		response, lookupErr := hardcover.GetUserBookBySlug(ctx, client, *ids.slug)
-		err = lookupErr
-		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
-	if len(books) == 0 {
-		return nil, ErrNotTracked
-	}
-	userBook := books[0]
-
-	result := hardcoverProgress{
-		bookId:     userBook.GetBookId(),
-		userBookId: userBook.GetId(),
-		status:     userBook.GetStatusId(),
-		pages:      userBook.GetEdition().Pages,
-		edition:    userBook.GetEdition().Id,
-	}
-
-	reads := userBook.GetUserBookReads()
-	if len(reads) == 0 {
-		// book hasn't been started yet - assuming 0 progress
-		return &result, nil
-	}
-	read := reads[0]
-	id := read.Id
-	result.readId = &id
-	if read.Edition.Id != 0 {
-		result.edition = read.Edition.Id
-		result.pages = read.Edition.Pages
-	}
-
-	result.startTime = &read.StartedAt
-	progress := read.Progress
-	result.progress = progress
-	return &result, nil
 }
 
 func (t *HardcoverTarget) updateProgress(
@@ -376,14 +417,13 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 	}
 	localProgress := *localProgressPointer
 	ids := t.parseHardcoverIdentifiers(book.Current)
-	bookProgress, err := t.getCurrentBookProgress(ids)
-	if err != nil {
-		if errors.Is(err, ErrNotTracked) {
-			// the book isn't on the account yet - add it, and the
-			// next run will find and update it like any other
-			return t.startTracking(book.Current, ids, localProgress)
-		}
-		return OutcomeUpdated, err
+	// the batched lookup in Prepare matched the user's book for every
+	// eligible source book; a miss means the account doesn't track it
+	bookProgress, tracked := t.books[book.Current.BookID]
+	if !tracked {
+		// the book isn't on the account yet - add it, and the
+		// next run will find and update it like any other
+		return t.startTracking(book.Current, ids, localProgress)
 	}
 	// round to 0 decimal places to match the source progress
 	remoteProgress := math.Round(float64(bookProgress.progress))

@@ -4,6 +4,10 @@ set dotenv-load := true
 @default:
   just --list
 
+install:
+  go mod download
+  go tool commitlint 
+
 # Build the binary
 build: generate
   CGO_ENABLED=0 go build -o readflow main.go

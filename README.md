@@ -2,19 +2,14 @@
 
 Track your Kobo reads on Anilist and Hardcover using Calibre-Web and Calibre databases
 
-> [!WARNING]
-> This project is an early-stages WIP
-
 ## Pre-Requisites for this to actually be useful
 
 Admittedly this is quite a niche tool. It's only really useful in the following scenario:
 
 1. You own a Kobo eReader
 2. You store all of your books in a [Calibre](https://calibre-ebook.com/) library
-3. You run a [Calibre-Web](https://github.com/janeczku/calibre-web) server
-4. You have configured your Kobo eReader to use the Calibre-Web
-[Kobo Integration](https://github.com/janeczku/calibre-web/wiki/Kobo-Integration)
-as the API endpoint
+3. You run a [Calibre-Web](https://github.com/janeczku/calibre-web) or [Calibre-Web-Automated](https://github.com/crocodilestick/calibre-web-automated) server
+4. You have configured your Kobo eReader to use the [Calibre-Web](https://github.com/janeczku/calibre-web/wiki/Kobo-Integration)/[Calibre-Web-Automated](https://calibre-web-automated.org/docs/devices/kobo/) Kobo Integration as the API endpoint
 
 ## Installation
 

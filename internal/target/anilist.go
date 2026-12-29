@@ -22,8 +22,15 @@ type AnilistTarget struct {
 	Target
 	client graphql.Client
 	ctx    context.Context
-	log    zerolog.Logger
+	// media state prefetched by Prepare, keyed by anilist id, so the
+	// per-book pass needs no lookups
+	media map[int]anilist.GetMediaByIdsPageMedia
+	log   zerolog.Logger
 }
+
+// the Page query's perPage maximum, so a run's lookups fit in as few
+// requests as the API allows
+const anilistPerPage = 50
 
 func dereferenceDefault[T any](pointer *T, defaultValue T) T {
 	if pointer == nil {
@@ -125,6 +132,45 @@ func (t *AnilistTarget) getEstimatedNewChapterCount(book source.BookContext, max
 	return estimatedChapter
 }
 
+// Prepare prefetches the media state of every eligible book, paging
+// through the batched Media query (50 per request) so the per-book pass
+// is lookup-free
+func (t *AnilistTarget) Prepare(books []source.BookContext) error {
+	t.media = map[int]anilist.GetMediaByIdsPageMedia{}
+
+	ids := []int{}
+	for _, book := range books {
+		if book.Current.AnilistID == nil || *book.Current.AnilistID == "" {
+			continue
+		}
+		if id, err := strconv.Atoi(*book.Current.AnilistID); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	for page := 1; ; page++ {
+		response, err := anilist.GetMediaByIds(t.ctx, t.getClient(), ids, page)
+		if err != nil {
+			return err
+		}
+		media := response.Page.Media
+		for _, entry := range media {
+			t.media[entry.GetId()] = entry
+		}
+		if len(media) < anilistPerPage {
+			break
+		}
+	}
+	t.log.Debug().
+		Int("books", len(ids)).
+		Int("found", len(t.media)).
+		Msg("Prefetched anilist state")
+	return nil
+}
+
 // UpdateReadStatus brings Anilist in line with the local progress. It
 // returns whether the book needed updating (true also for the mutation
 // dry-run would have sent), and any error encountered.
@@ -134,22 +180,21 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (Outcome, erro
 		t.log.Error().Str("id", *book.Current.AnilistID).Msg("Invalid anilist id")
 		return OutcomeUpdated, err
 	}
-	ctx := t.ctx
-	client := t.getClient()
-	current, err := anilist.GetUserMediaById(ctx, client, anilistId)
-	if err != nil {
-		return OutcomeUpdated, err
+	// a miss means the id isn't a real media on Anilist
+	current, ok := t.media[anilistId]
+	if !ok {
+		return OutcomeUpdated, fmt.Errorf("anilist: media %d not found", anilistId)
 	}
 
 	bookName := book.Current.BookName
-	title := current.Media.Title.UserPreferred
-	maxVolumes := current.Media.Volumes
-	maxChapters := current.Media.Chapters
-	status := current.Media.MediaListEntry.Status
+	title := current.Title.UserPreferred
+	maxVolumes := current.Volumes
+	maxChapters := current.Chapters
+	status := current.MediaListEntry.Status
 	entryExisted := status != ""
 
-	remoteVolumes := current.Media.MediaListEntry.ProgressVolumes
-	remoteChapters := current.Media.MediaListEntry.Progress
+	remoteVolumes := current.MediaListEntry.ProgressVolumes
+	remoteChapters := current.MediaListEntry.Progress
 
 	localVolumes := t.getLocalVolumes(book.Current, maxVolumes)
 	estimatedChapter := t.getEstimatedNewChapterCount(book, maxChapters)
@@ -211,7 +256,7 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (Outcome, erro
 		return OutcomeUpdated, nil
 	}
 
-	_, err = anilist.UpdateProgress(ctx, client, anilistId, estimatedChapter, localVolumes, status, startedAt, completedAt)
+	_, err = anilist.UpdateProgress(t.ctx, t.getClient(), anilistId, estimatedChapter, localVolumes, status, startedAt, completedAt)
 	if err != nil {
 		log.Error().Err(err).Msg("error updating progress")
 		return OutcomeUpdated, err

@@ -1,0 +1,16 @@
+#!/bin/sh
+
+COMMITLINT="commitlint"
+if ! type commitlint >/dev/null 2>/dev/null; then
+	if go tool commitlint --help >/dev/null 2>&1; then
+		COMMITLINT="go tool commitlint"
+	else
+		echo ""
+		echo "commitlint could not be found"
+		echo "try again after installing commitlint or add commitlint to PATH"
+		echo ""
+		exit 2;
+	fi
+fi
+
+$COMMITLINT lint --message $1

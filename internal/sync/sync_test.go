@@ -26,8 +26,11 @@ type fakeTarget struct {
 	name     string
 	eligible bool
 	// per-call outcomes in order; calls beyond the list report updated
-	results []fakeOutcome
-	calls   int
+	results  []fakeOutcome
+	calls    int
+	prepared int
+	// when set, Prepare returns this error
+	prepareErr error
 }
 
 type fakeOutcome struct {
@@ -40,6 +43,10 @@ func (f *fakeTarget) ShouldProcess(book source.BookContext) bool {
 	// books named "Ineligible" fail the identifier check, like the
 	// real targets do when an anilist/hardcover id is missing
 	return f.eligible && book.Current.BookName != "Ineligible"
+}
+func (f *fakeTarget) Prepare(books []source.BookContext) error {
+	f.prepared = len(books)
+	return f.prepareErr
 }
 func (f *fakeTarget) UpdateReadStatus(source.BookContext) (target.Outcome, error) {
 	f.calls++
@@ -153,5 +160,34 @@ func TestSyncActionSkipsIneligibleBooks(t *testing.T) {
 	}
 	if fake.calls != 0 {
 		t.Errorf("expected no target updates for ineligible books, got %d", fake.calls)
+	}
+	if fake.prepared != 0 {
+		t.Errorf("expected no prefetch for ineligible books, got %d", fake.prepared)
+	}
+}
+
+// a failed prefetch marks every eligible book failed instead of
+// spamming one error per book
+func TestSyncActionPrefetchFailureFailsAll(t *testing.T) {
+	reads := []source.BookContext{
+		{Current: source.Book{BookName: "The Hobbit"}},
+		{Current: source.Book{BookName: "Ineligible"}},
+	}
+
+	var output bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&output)
+	t.Cleanup(func() { log.Logger = previous })
+
+	fake := &fakeTarget{name: "fake", eligible: true, prepareErr: errors.New("boom")}
+	action := NewSyncAction(&fakeSource{reads: reads}, []target.SyncTarget{fake}, false)
+	if err := action.Sync(); err != nil {
+		t.Fatalf("Sync() error: %v", err)
+	}
+	if fake.calls != 0 {
+		t.Errorf("expected no per-book updates after a failed prefetch, got %d", fake.calls)
+	}
+	if !strings.Contains(output.String(), `"failed":1`) {
+		t.Errorf("expected the eligible book to count as failed, got: %s", output.String())
 	}
 }

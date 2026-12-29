@@ -27,40 +27,56 @@ func (v *FuzzyDateInput) GetMonth() int { return v.Month }
 // GetDay returns FuzzyDateInput.Day, and is useful for accessing the field via an interface.
 func (v *FuzzyDateInput) GetDay() int { return v.Day }
 
-// GetUserMediaByIdMedia includes the requested fields of the GraphQL type Media.
+// GetMediaByIdsPage includes the requested fields of the GraphQL type Page.
+// The GraphQL type's documentation follows.
+//
+// Page of data. Limited to a max depth of 5000 entries. This is calculated as the page parameter multiplied by the perPage parameter.
+type GetMediaByIdsPage struct {
+	Media []GetMediaByIdsPageMedia `json:"media"`
+}
+
+// GetMedia returns GetMediaByIdsPage.Media, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPage) GetMedia() []GetMediaByIdsPageMedia { return v.Media }
+
+// GetMediaByIdsPageMedia includes the requested fields of the GraphQL type Media.
 // The GraphQL type's documentation follows.
 //
 // Anime or Manga
-type GetUserMediaByIdMedia struct {
+type GetMediaByIdsPageMedia struct {
+	// The id of the media
+	Id int `json:"id"`
 	// The amount of volumes the manga has when complete
 	Volumes int `json:"volumes"`
 	// The amount of chapters the manga has when complete
 	Chapters int `json:"chapters"`
-	// The authenticated user's media list entry for the media
-	MediaListEntry GetUserMediaByIdMediaMediaListEntryMediaList `json:"mediaListEntry"`
 	// The official titles of the media in various languages
-	Title GetUserMediaByIdMediaTitle `json:"title"`
+	Title GetMediaByIdsPageMediaTitle `json:"title"`
+	// The authenticated user's media list entry for the media
+	MediaListEntry GetMediaByIdsPageMediaMediaListEntryMediaList `json:"mediaListEntry"`
 }
 
-// GetVolumes returns GetUserMediaByIdMedia.Volumes, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMedia) GetVolumes() int { return v.Volumes }
+// GetId returns GetMediaByIdsPageMedia.Id, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMedia) GetId() int { return v.Id }
 
-// GetChapters returns GetUserMediaByIdMedia.Chapters, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMedia) GetChapters() int { return v.Chapters }
+// GetVolumes returns GetMediaByIdsPageMedia.Volumes, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMedia) GetVolumes() int { return v.Volumes }
 
-// GetMediaListEntry returns GetUserMediaByIdMedia.MediaListEntry, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMedia) GetMediaListEntry() GetUserMediaByIdMediaMediaListEntryMediaList {
+// GetChapters returns GetMediaByIdsPageMedia.Chapters, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMedia) GetChapters() int { return v.Chapters }
+
+// GetTitle returns GetMediaByIdsPageMedia.Title, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMedia) GetTitle() GetMediaByIdsPageMediaTitle { return v.Title }
+
+// GetMediaListEntry returns GetMediaByIdsPageMedia.MediaListEntry, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMedia) GetMediaListEntry() GetMediaByIdsPageMediaMediaListEntryMediaList {
 	return v.MediaListEntry
 }
 
-// GetTitle returns GetUserMediaByIdMedia.Title, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMedia) GetTitle() GetUserMediaByIdMediaTitle { return v.Title }
-
-// GetUserMediaByIdMediaMediaListEntryMediaList includes the requested fields of the GraphQL type MediaList.
+// GetMediaByIdsPageMediaMediaListEntryMediaList includes the requested fields of the GraphQL type MediaList.
 // The GraphQL type's documentation follows.
 //
 // List of anime or manga
-type GetUserMediaByIdMediaMediaListEntryMediaList struct {
+type GetMediaByIdsPageMediaMediaListEntryMediaList struct {
 	// The amount of volumes read by the user
 	ProgressVolumes int `json:"progressVolumes"`
 	// The amount of episodes/chapters consumed by the user
@@ -69,37 +85,36 @@ type GetUserMediaByIdMediaMediaListEntryMediaList struct {
 	Status MediaListStatus `json:"status"`
 }
 
-// GetProgressVolumes returns GetUserMediaByIdMediaMediaListEntryMediaList.ProgressVolumes, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMediaMediaListEntryMediaList) GetProgressVolumes() int {
+// GetProgressVolumes returns GetMediaByIdsPageMediaMediaListEntryMediaList.ProgressVolumes, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMediaMediaListEntryMediaList) GetProgressVolumes() int {
 	return v.ProgressVolumes
 }
 
-// GetProgress returns GetUserMediaByIdMediaMediaListEntryMediaList.Progress, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMediaMediaListEntryMediaList) GetProgress() int { return v.Progress }
+// GetProgress returns GetMediaByIdsPageMediaMediaListEntryMediaList.Progress, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMediaMediaListEntryMediaList) GetProgress() int { return v.Progress }
 
-// GetStatus returns GetUserMediaByIdMediaMediaListEntryMediaList.Status, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMediaMediaListEntryMediaList) GetStatus() MediaListStatus { return v.Status }
+// GetStatus returns GetMediaByIdsPageMediaMediaListEntryMediaList.Status, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMediaMediaListEntryMediaList) GetStatus() MediaListStatus { return v.Status }
 
-// GetUserMediaByIdMediaTitle includes the requested fields of the GraphQL type MediaTitle.
+// GetMediaByIdsPageMediaTitle includes the requested fields of the GraphQL type MediaTitle.
 // The GraphQL type's documentation follows.
 //
 // The official titles of the media in various languages
-type GetUserMediaByIdMediaTitle struct {
+type GetMediaByIdsPageMediaTitle struct {
 	// The currently authenticated users preferred title language. Default romaji for non-authenticated
 	UserPreferred string `json:"userPreferred"`
 }
 
-// GetUserPreferred returns GetUserMediaByIdMediaTitle.UserPreferred, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdMediaTitle) GetUserPreferred() string { return v.UserPreferred }
+// GetUserPreferred returns GetMediaByIdsPageMediaTitle.UserPreferred, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsPageMediaTitle) GetUserPreferred() string { return v.UserPreferred }
 
-// GetUserMediaByIdResponse is returned by GetUserMediaById on success.
-type GetUserMediaByIdResponse struct {
-	// Media query
-	Media GetUserMediaByIdMedia `json:"Media"`
+// GetMediaByIdsResponse is returned by GetMediaByIds on success.
+type GetMediaByIdsResponse struct {
+	Page GetMediaByIdsPage `json:"Page"`
 }
 
-// GetMedia returns GetUserMediaByIdResponse.Media, and is useful for accessing the field via an interface.
-func (v *GetUserMediaByIdResponse) GetMedia() GetUserMediaByIdMedia { return v.Media }
+// GetPage returns GetMediaByIdsResponse.Page, and is useful for accessing the field via an interface.
+func (v *GetMediaByIdsResponse) GetPage() GetMediaByIdsPage { return v.Page }
 
 // Media list watching/reading status enum.
 type MediaListStatus string
@@ -173,13 +188,17 @@ func (v *UpdateProgressSaveMediaListEntryMediaList) GetProgressVolumes() int {
 // GetStatus returns UpdateProgressSaveMediaListEntryMediaList.Status, and is useful for accessing the field via an interface.
 func (v *UpdateProgressSaveMediaListEntryMediaList) GetStatus() MediaListStatus { return v.Status }
 
-// __GetUserMediaByIdInput is used internally by genqlient
-type __GetUserMediaByIdInput struct {
-	MediaId int `json:"mediaId"`
+// __GetMediaByIdsInput is used internally by genqlient
+type __GetMediaByIdsInput struct {
+	Ids  []int `json:"ids"`
+	Page int   `json:"page"`
 }
 
-// GetMediaId returns __GetUserMediaByIdInput.MediaId, and is useful for accessing the field via an interface.
-func (v *__GetUserMediaByIdInput) GetMediaId() int { return v.MediaId }
+// GetIds returns __GetMediaByIdsInput.Ids, and is useful for accessing the field via an interface.
+func (v *__GetMediaByIdsInput) GetIds() []int { return v.Ids }
+
+// GetPage returns __GetMediaByIdsInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetMediaByIdsInput) GetPage() int { return v.Page }
 
 // __UpdateProgressInput is used internally by genqlient
 type __UpdateProgressInput struct {
@@ -209,38 +228,43 @@ func (v *__UpdateProgressInput) GetStartedAt() *FuzzyDateInput { return v.Starte
 // GetCompletedAt returns __UpdateProgressInput.CompletedAt, and is useful for accessing the field via an interface.
 func (v *__UpdateProgressInput) GetCompletedAt() *FuzzyDateInput { return v.CompletedAt }
 
-// The query executed by GetUserMediaById.
-const GetUserMediaById_Operation = `
-query GetUserMediaById ($mediaId: Int) {
-	Media(id: $mediaId, type: MANGA) {
-		volumes
-		chapters
-		mediaListEntry {
-			progressVolumes
-			progress
-			status
-		}
-		title {
-			userPreferred
+// The query executed by GetMediaByIds.
+const GetMediaByIds_Operation = `
+query GetMediaByIds ($ids: [Int!], $page: Int) {
+	Page(page: $page, perPage: 50) {
+		media(id_in: $ids, type: MANGA) {
+			id
+			volumes
+			chapters
+			title {
+				userPreferred
+			}
+			mediaListEntry {
+				progressVolumes
+				progress
+				status
+			}
 		}
 	}
 }
 `
 
-func GetUserMediaById(
+func GetMediaByIds(
 	ctx_ context.Context,
 	client_ graphql.Client,
-	mediaId int,
-) (data_ *GetUserMediaByIdResponse, err_ error) {
+	ids []int,
+	page int,
+) (data_ *GetMediaByIdsResponse, err_ error) {
 	req_ := &graphql.Request{
-		OpName: "GetUserMediaById",
-		Query:  GetUserMediaById_Operation,
-		Variables: &__GetUserMediaByIdInput{
-			MediaId: mediaId,
+		OpName: "GetMediaByIds",
+		Query:  GetMediaByIds_Operation,
+		Variables: &__GetMediaByIdsInput{
+			Ids:  ids,
+			Page: page,
 		},
 	}
 
-	data_ = &GetUserMediaByIdResponse{}
+	data_ = &GetMediaByIdsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

@@ -34,6 +34,10 @@ type authTransport struct {
 type SyncTarget interface {
 	GetName() string
 	ShouldProcess(book source.BookContext) bool
+	// Prepare prefetches the remote state of every eligible book in
+	// one go, so the per-book UpdateReadStatus calls can come from a
+	// local cache instead of one lookup per book
+	Prepare(books []source.BookContext) error
 	// UpdateReadStatus brings the target in line with the local progress
 	// and returns the outcome: whether a mutation was sent (or would
 	// have been, in dry-run mode), and any error encountered

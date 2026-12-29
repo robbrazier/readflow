@@ -1,5 +1,4 @@
 [tools]
-"github:benweint/gquil" = "latest"
 go = "latest"
 goreleaser = "latest"
 git-cliff = "latest"

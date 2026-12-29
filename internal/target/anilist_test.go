@@ -13,13 +13,15 @@ import (
 	"github.com/RobBrazier/readflow/internal/source"
 )
 
-// a fake Anilist GraphQL server that serves a configurable media entry
+// a fake Anilist GraphQL server that serves a configurable media page
 // and records the variables of any SaveMediaListEntry mutation
 type fakeAnilist struct {
-	media map[string]any
+	// the media list Page.media returns (one entry unless testing paging)
+	media []map[string]any
 
 	mu        sync.Mutex
 	saved     int
+	lookups   int
 	status    string
 	variables map[string]any
 }
@@ -33,9 +35,27 @@ func (f *fakeAnilist) handler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	switch {
-	case strings.Contains(body.Query, "GetUserMediaById"):
+	case strings.Contains(body.Query, "GetMediaByIds"):
+		f.mu.Lock()
+		f.lookups++
+		media := f.media
+		f.mu.Unlock()
+		// honor the requested page, so the paging loop terminates
+		if page, ok := body.Variables["page"].(float64); ok && len(media) > anilistPerPage {
+			start := (int(page) - 1) * anilistPerPage
+			if start > len(media) {
+				start = len(media)
+			}
+			end := start + anilistPerPage
+			if end > len(media) {
+				end = len(media)
+			}
+			media = media[start:end]
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"data": map[string]any{"Media": f.media},
+			"data": map[string]any{
+				"Page": map[string]any{"media": media},
+			},
 		})
 	case strings.Contains(body.Query, "SaveMediaListEntry"):
 		f.mu.Lock()
@@ -60,6 +80,10 @@ func (f *fakeAnilist) handler(w http.ResponseWriter, r *http.Request) {
 }
 
 func anilistTarget(t *testing.T, media map[string]any) (*AnilistTarget, *fakeAnilist) {
+	return anilistTargetWithMedia(t, []map[string]any{media})
+}
+
+func anilistTargetWithMedia(t *testing.T, media []map[string]any) (*AnilistTarget, *fakeAnilist) {
 	t.Helper()
 	fake := &fakeAnilist{media: media}
 	server := httptest.NewServer(http.HandlerFunc(fake.handler))
@@ -68,6 +92,15 @@ func anilistTarget(t *testing.T, media map[string]any) (*AnilistTarget, *fakeAni
 	target := NewAnilistTarget(context.Background(), false).(*AnilistTarget)
 	target.ApiUrl = server.URL
 	return target, fake
+}
+
+// prepare runs the batched prefetch a real sync does before the
+// per-book pass
+func anilistPrepare(t *testing.T, target *AnilistTarget, book source.BookContext) {
+	t.Helper()
+	if err := target.Prepare([]source.BookContext{book}); err != nil {
+		t.Fatalf("Prepare() error: %v", err)
+	}
 }
 
 func mangaVolume(volume float64, chapters int) source.BookContext {
@@ -84,6 +117,7 @@ func mangaVolume(volume float64, chapters int) source.BookContext {
 // a series where the user paused at volume 5 / chapter 45
 func pausedMedia(volumes, chapters int) map[string]any {
 	return map[string]any{
+		"id":       12345,
 		"volumes":  volumes,
 		"chapters": chapters,
 		"mediaListEntry": map[string]any{
@@ -100,7 +134,9 @@ func TestAnilistTargetPausedMovesToReading(t *testing.T) {
 	// paused entry (volume 5, chapter 45), so progress gets pushed and
 	// the entry must move to reading
 	target, fake := anilistTarget(t, pausedMedia(15, 1100))
-	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	book := mangaVolume(6, 180)
+	anilistPrepare(t, target, book)
+	outcome, err := target.UpdateReadStatus(book)
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -119,7 +155,9 @@ func TestAnilistTargetPausedAndFinishedBecomesCompleted(t *testing.T) {
 	// the estimated chapter count matches the media's total, so finishing
 	// wins over moving the paused entry to reading
 	target, fake := anilistTarget(t, pausedMedia(15, 180))
-	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	book := mangaVolume(6, 180)
+	anilistPrepare(t, target, book)
+	outcome, err := target.UpdateReadStatus(book)
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -138,7 +176,9 @@ func TestAnilistTargetMissingEntryStartsReading(t *testing.T) {
 	media["mediaListEntry"] = nil
 
 	target, fake := anilistTarget(t, media)
-	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	book := mangaVolume(6, 180)
+	anilistPrepare(t, target, book)
+	outcome, err := target.UpdateReadStatus(book)
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -159,7 +199,9 @@ func TestAnilistTargetUpToDatePausedLeftAlone(t *testing.T) {
 	entry["progress"] = 180
 
 	target, fake := anilistTarget(t, media)
-	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	book := mangaVolume(6, 180)
+	anilistPrepare(t, target, book)
+	outcome, err := target.UpdateReadStatus(book)
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -181,6 +223,7 @@ func TestAnilistTargetNewEntryUsesSourceStartedTime(t *testing.T) {
 	book.Current.StartedAt = source.Time{Time: time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)}
 
 	target, fake := anilistTarget(t, media)
+	anilistPrepare(t, target, book)
 	if _, err := target.UpdateReadStatus(book); err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -204,6 +247,7 @@ func TestAnilistTargetFinishUsesSourceFinishedTime(t *testing.T) {
 	book.Current.FinishedAt = source.Time{Time: time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)}
 
 	target, fake := anilistTarget(t, pausedMedia(15, 180))
+	anilistPrepare(t, target, book)
 	if _, err := target.UpdateReadStatus(book); err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -223,7 +267,9 @@ func TestAnilistTargetFinishUsesSourceFinishedTime(t *testing.T) {
 // sent and Anilist's own stay untouched
 func TestAnilistTargetWithoutSourceTimesSendsNoDates(t *testing.T) {
 	target, fake := anilistTarget(t, pausedMedia(15, 180))
-	if _, err := target.UpdateReadStatus(mangaVolume(6, 180)); err != nil {
+	book := mangaVolume(6, 180)
+	anilistPrepare(t, target, book)
+	if _, err := target.UpdateReadStatus(book); err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
 	if startedAt := fake.variables["startedAt"]; startedAt != nil {
@@ -231,5 +277,22 @@ func TestAnilistTargetWithoutSourceTimesSendsNoDates(t *testing.T) {
 	}
 	if completedAt := fake.variables["completedAt"]; completedAt != nil {
 		t.Errorf("completedAt = %v, want null", completedAt)
+	}
+}
+
+// the prefetch pages through the media query 50 ids at a time
+func TestAnilistTargetPreparePages(t *testing.T) {
+	media := []map[string]any{}
+	for i := 0; i < anilistPerPage+1; i++ {
+		entry := pausedMedia(15, 1100)
+		entry["id"] = i
+		media = append(media, entry)
+	}
+
+	target, fake := anilistTargetWithMedia(t, media)
+	book := mangaVolume(6, 180)
+	anilistPrepare(t, target, book)
+	if fake.lookups != 2 {
+		t.Errorf("expected 2 paged lookups for %d media, got %d", anilistPerPage+1, fake.lookups)
 	}
 }

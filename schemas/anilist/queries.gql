@@ -1,14 +1,17 @@
-query GetUserMediaById($mediaId: Int) {
-  Media(id: $mediaId, type: MANGA) {
-    volumes
-    chapters
-    mediaListEntry {
-      progressVolumes
-      progress
-      status
-    }
-    title {
-      userPreferred
+query GetMediaByIds($ids: [Int!], $page: Int) {
+  Page(page: $page, perPage: 50) {
+    media(id_in: $ids, type: MANGA) {
+      id
+      volumes
+      chapters
+      title {
+        userPreferred
+      }
+      mediaListEntry {
+        progressVolumes
+        progress
+        status
+      }
     }
   }
 }
