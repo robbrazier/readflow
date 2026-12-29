@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -89,6 +91,52 @@ func TestPrefixedEnvironmentVariables(t *testing.T) {
 	}
 	if column := Get().String("source.database.chapter_column"); column != "custom_column_1" {
 		t.Errorf("expected source.database.chapter_column to be custom_column_1, got %q", column)
+	}
+}
+
+// the config path resolution: an explicit READFLOW_CONFIG wins, then
+// READFLOW_CONFIG_DIR, then the /config mount point, then the XDG
+// location
+func TestDefaultConfigPath(t *testing.T) {
+	t.Setenv("READFLOW_CONFIG", "/opt/readflow/config.toml")
+	if path := DefaultConfigPath(); path != "/opt/readflow/config.toml" {
+		t.Errorf("expected READFLOW_CONFIG to win, got %q", path)
+	}
+
+	t.Setenv("READFLOW_CONFIG", "")
+	t.Setenv("READFLOW_CONFIG_DIR", "/etc/readflow")
+	if path := DefaultConfigPath(); path != "/etc/readflow/config.toml" {
+		t.Errorf("expected READFLOW_CONFIG_DIR to win, got %q", path)
+	}
+
+	t.Setenv("READFLOW_CONFIG_DIR", "")
+	dockerConfigPath = filepath.Join(t.TempDir(), "config.toml")
+
+	// no config in the docker mount: the XDG location is used
+	if path := DefaultConfigPath(); path == "" {
+		t.Error("expected a non-empty XDG fallback path")
+	}
+
+	// a config file in the docker mount beats the XDG location
+	if err := os.MkdirAll(filepath.Dir(dockerConfigPath), 0o755); err != nil {
+		t.Fatalf("create docker config dir: %v", err)
+	}
+	if err := os.WriteFile(dockerConfigPath, []byte(""), 0o644); err != nil {
+		t.Fatalf("write docker config file: %v", err)
+	}
+	if path := DefaultConfigPath(); path != dockerConfigPath {
+		t.Errorf("expected the docker config path to win, got %q", path)
+	}
+
+	// a directory at that path doesn't count as a config file
+	if err := os.Remove(dockerConfigPath); err != nil {
+		t.Fatalf("remove docker config file: %v", err)
+	}
+	if err := os.MkdirAll(dockerConfigPath, 0o755); err != nil {
+		t.Fatalf("create docker config dir: %v", err)
+	}
+	if path := DefaultConfigPath(); path == dockerConfigPath {
+		t.Errorf("expected a directory to be ignored, got %q", path)
 	}
 }
 

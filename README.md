@@ -24,9 +24,9 @@ compiled for MacOS, Linux and Windows (arm64, amd64 and i386)
 ## Setup
 
 Copy [config.example.toml](config.example.toml) to the config location
-(eg. `~/.config/readflow/config.toml`) and fill in your details, or
-configure everything via environment variables (see
-[Environment Variables](#environment-variables)).
+(eg. `~/.config/readflow/config.toml`), point `READFLOW_CONFIG` at a
+file anywhere else, or configure everything via environment variables
+(see [Environment Variables](#environment-variables)).
 
 ## Sources
 
@@ -139,12 +139,28 @@ This runs every hour on the hour
 docker pull ghcr.io/robbrazier/readflow
 ```
 
+### Config File
+
+Mount a config file at `/config/config.toml` and readflow picks it up
+automatically:
+
+```bash
+docker run -v ./config.toml:/config/config.toml:ro ghcr.io/robbrazier/readflow
+```
+
+Any other path works via `READFLOW_CONFIG`, any other directory via
+`READFLOW_CONFIG_DIR` (which looks for `config.toml` inside it), and
+without either, the usual XDG location is used
+(`~/.config/readflow/config.toml` inside the container).
+
 ### Environment Variables
 
 <!-- markdownlint-capture -->
 <!-- markdownlint-disable MD013 -->
 | Name                                    | Default           | Notes                                                                                                               |
 |-----------------------------------------|-------------------|---------------------------------------------------------------------------------------------------------------------|
+| READFLOW_CONFIG                         |                   | Path to the config file - beats the `/config` mount point and the XDG location                                      |
+| READFLOW_CONFIG_DIR                     |                   | Directory to look inside for `config.toml` - used when `READFLOW_CONFIG` isn't set                                  |
 | READFLOW_SOURCE                         | database          | `database` or `cwa` - see [Sources](#sources)                                                                       |
 | READFLOW_TARGETS                        | anilist,hardcover | Defaults to all targets                                                                                             |
 | READFLOW_SYNC_DAYS                      | 7                 | Number of days of reading history to sync                                                                           |

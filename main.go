@@ -6,7 +6,6 @@ import (
 
 	"github.com/RobBrazier/readflow/commands"
 	"github.com/RobBrazier/readflow/internal/config"
-	"github.com/adrg/xdg"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v3"
@@ -15,7 +14,7 @@ import (
 func main() {
 	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
 	zerolog.SetGlobalLevel(zerolog.InfoLevel)
-	defaultConfigFile, _ := xdg.ConfigFile("readflow/config.toml")
+	defaultConfigFile := config.DefaultConfigPath()
 
 	cmd := cli.Command{
 		Name:        "readflow",

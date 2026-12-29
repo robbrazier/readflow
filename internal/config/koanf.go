@@ -30,6 +30,8 @@ func Load(filePath string) {
 		if err := k.Load(file.Provider(filePath), toml.Parser()); err != nil {
 			log.Fatal().Err(err).Msgf("error loading config file: %s", filePath)
 		}
+	} else if filePath != "" {
+		log.Debug().Str("file", filePath).Msg("no config file found")
 	}
 
 	// deprecated, unprefixed environment variables - still mapped so existing
