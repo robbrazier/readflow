@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/Khan/genqlient/graphql"
 	"github.com/RobBrazier/readflow/internal/source"
@@ -52,6 +53,23 @@ const (
 	// the target's account
 	OutcomeSkipped
 )
+
+// sourceStarted returns when the source says the user started reading,
+// falling back to the last progress update; zero when the source knows
+// neither (the CWA API carries no reading timestamps)
+func sourceStarted(book source.Book) time.Time {
+	if !book.StartedAt.IsZero() {
+		return book.StartedAt.Time
+	}
+	return book.LastUpdated.Time
+}
+
+// sourceFinished returns when the source says the read status flipped
+// to finished (the closest thing to a finished time app.db holds);
+// zero when unknown
+func sourceFinished(book source.Book) time.Time {
+	return book.FinishedAt.Time
+}
 
 func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", t.key))

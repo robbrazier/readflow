@@ -16,6 +16,9 @@ SELECT
     i_hc_edition.val as hardcover_edition_id,
     kb.progress_percent as progress_percent,
     brl.read_status as read_status,
+    brl.last_time_started_reading as started_at,
+    krs.last_modified as last_updated,
+    CASE WHEN brl.read_status = 1 THEN brl.last_modified ELSE NULL END as finished_at,
     c.value as chapter_count
 FROM
     book_read_link brl
@@ -60,6 +63,9 @@ WITH ranked_books AS (
         i_hardcover.val as hardcover_id,
         kb.progress_percent as progress_percent,
         brl.read_status as read_status,
+        brl.last_time_started_reading as started_at,
+        krs.last_modified as last_updated,
+        CASE WHEN brl.read_status = 1 THEN brl.last_modified ELSE NULL END as finished_at,
         c.value as chapter_count,
         CASE 
             WHEN s.id IS NOT NULL THEN ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY b.series_index DESC)
@@ -95,6 +101,9 @@ WITH ranked_books AS (
     series_id,
     book_series_index,
     read_status,
+    started_at,
+    last_updated,
+    finished_at,
 	isbn,
     anilist_id,
     hardcover_id,
@@ -122,6 +131,9 @@ SELECT
     i_hc_edition.val as hardcover_edition_id,
     kb.progress_percent as progress_percent,
     brl.read_status as read_status,
+    brl.last_time_started_reading as started_at,
+    krs.last_modified as last_updated,
+    CASE WHEN brl.read_status = 1 THEN brl.last_modified ELSE NULL END as finished_at,
     NULL as chapter_count
 FROM
     book_read_link brl
@@ -164,6 +176,9 @@ WITH ranked_books AS (
         i_hardcover.val as hardcover_id,
         kb.progress_percent as progress_percent,
         brl.read_status as read_status,
+        brl.last_time_started_reading as started_at,
+        krs.last_modified as last_updated,
+        CASE WHEN brl.read_status = 1 THEN brl.last_modified ELSE NULL END as finished_at,
         NULL as chapter_count,
         CASE 
             WHEN s.id IS NOT NULL THEN ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY b.series_index DESC)
@@ -197,6 +212,9 @@ WITH ranked_books AS (
     series_id,
     book_series_index,
     read_status,
+    started_at,
+    last_updated,
+    finished_at,
 	isbn,
     anilist_id,
     hardcover_id,
@@ -218,6 +236,9 @@ SELECT
 	bsl.series AS series_id,
     b.series_index AS book_series_index,
 	brl.read_status as read_status,
+	brl.last_time_started_reading as started_at,
+	NULL as last_updated,
+	CASE WHEN brl.read_status = 1 THEN brl.last_modified ELSE NULL END as finished_at,
 	i_isbn.val AS isbn,
     i_anilist.val AS anilist_id,
 	COALESCE(i_hc_slug.val, i_hardcover.val) AS hardcover_slug,
@@ -259,6 +280,9 @@ SELECT
 	bsl.series AS series_id,
     b.series_index AS book_series_index,
 	brl.read_status as read_status,
+	brl.last_time_started_reading as started_at,
+	NULL as last_updated,
+	CASE WHEN brl.read_status = 1 THEN brl.last_modified ELSE NULL END as finished_at,
 	i_isbn.val AS isbn,
     i_anilist.val AS anilist_id,
 	COALESCE(i_hc_slug.val, i_hardcover.val) AS hardcover_slug,

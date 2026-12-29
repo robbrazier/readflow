@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/RobBrazier/readflow/internal/source"
 )
@@ -17,9 +18,10 @@ import (
 type fakeAnilist struct {
 	media map[string]any
 
-	mu     sync.Mutex
-	saved  int
-	status string
+	mu        sync.Mutex
+	saved     int
+	status    string
+	variables map[string]any
 }
 
 func (f *fakeAnilist) handler(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +41,7 @@ func (f *fakeAnilist) handler(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.saved++
 		f.status, _ = body.Variables["status"].(string)
+		f.variables = body.Variables
 		f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"data": map[string]any{
@@ -165,5 +168,68 @@ func TestAnilistTargetUpToDatePausedLeftAlone(t *testing.T) {
 	}
 	if fake.saved != 0 {
 		t.Errorf("expected no mutation for an up-to-date entry, got %d", fake.saved)
+	}
+}
+
+// an entry that doesn't exist on Anilist yet starts on the day the
+// source says reading began
+func TestAnilistTargetNewEntryUsesSourceStartedTime(t *testing.T) {
+	media := pausedMedia(15, 1100)
+	media["mediaListEntry"] = nil
+
+	book := mangaVolume(6, 180)
+	book.Current.StartedAt = source.Time{Time: time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)}
+
+	target, fake := anilistTarget(t, media)
+	if _, err := target.UpdateReadStatus(book); err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	startedAt, ok := fake.variables["startedAt"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected startedAt to be sent, got %v", fake.variables["startedAt"])
+	}
+	if startedAt["year"] != float64(2026) || startedAt["month"] != float64(12) || startedAt["day"] != float64(1) {
+		t.Errorf("startedAt = %v, want 2026-12-01", startedAt)
+	}
+	if completedAt := fake.variables["completedAt"]; completedAt != nil {
+		t.Errorf("completedAt = %v, want null for a still-reading entry", completedAt)
+	}
+}
+
+// finishing records the source's finished time, and an entry that
+// already existed keeps its own started date
+func TestAnilistTargetFinishUsesSourceFinishedTime(t *testing.T) {
+	book := mangaVolume(6, 180)
+	book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
+	book.Current.FinishedAt = source.Time{Time: time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)}
+
+	target, fake := anilistTarget(t, pausedMedia(15, 180))
+	if _, err := target.UpdateReadStatus(book); err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	completedAt, ok := fake.variables["completedAt"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected completedAt to be sent, got %v", fake.variables["completedAt"])
+	}
+	if completedAt["year"] != float64(2026) || completedAt["month"] != float64(12) || completedAt["day"] != float64(20) {
+		t.Errorf("completedAt = %v, want 2026-12-20", completedAt)
+	}
+	if startedAt := fake.variables["startedAt"]; startedAt != nil {
+		t.Errorf("startedAt = %v, want null for an entry that already existed", startedAt)
+	}
+}
+
+// when the source knows no times (the CWA API source), no dates are
+// sent and Anilist's own stay untouched
+func TestAnilistTargetWithoutSourceTimesSendsNoDates(t *testing.T) {
+	target, fake := anilistTarget(t, pausedMedia(15, 180))
+	if _, err := target.UpdateReadStatus(mangaVolume(6, 180)); err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	if startedAt := fake.variables["startedAt"]; startedAt != nil {
+		t.Errorf("startedAt = %v, want null", startedAt)
+	}
+	if completedAt := fake.variables["completedAt"]; completedAt != nil {
+		t.Errorf("completedAt = %v, want null", completedAt)
 	}
 }

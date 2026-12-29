@@ -214,9 +214,8 @@ func (t *HardcoverTarget) updateProgress(
 
 func (t *HardcoverTarget) finishProgress(
 	readId, bookId, pages, edition, privacy int,
-	startTime time.Time,
+	startTime, finishedAt time.Time,
 ) error {
-	finishTime := time.Now()
 	ctx := t.ctx
 	client := t.getClient()
 	_, err := hardcover.FinishBookProgress(
@@ -226,7 +225,7 @@ func (t *HardcoverTarget) finishProgress(
 		pages,
 		edition,
 		startTime,
-		finishTime,
+		finishedAt,
 	)
 	if err != nil {
 		return err
@@ -235,8 +234,7 @@ func (t *HardcoverTarget) finishProgress(
 	return err
 }
 
-func (t *HardcoverTarget) startProgress(bookId, userBookId, pages, edition, status, privacy int) error {
-	startTime := time.Now()
+func (t *HardcoverTarget) startProgress(bookId, userBookId, pages, edition, status, privacy int, startTime time.Time) error {
 	ctx := t.ctx
 	client := t.getClient()
 	if status != 2 { // in progress
@@ -283,9 +281,10 @@ func (t *HardcoverTarget) resolveBookID(ids hardcoverIdentifiers) (int, error) {
 // startTracking adds a book the account doesn't track yet: it creates the
 // user's book with the account's privacy setting and the status matching
 // the local progress, then records that progress as the first read, so
-// the next run finds and updates the book like any other
-func (t *HardcoverTarget) startTracking(ids hardcoverIdentifiers, bookName string, localProgress float64) (Outcome, error) {
-	log := t.log.With().Str("book", bookName).Logger()
+// the next run finds and updates the book like any other. The read's
+// dates come from the source when it knows them
+func (t *HardcoverTarget) startTracking(book source.Book, ids hardcoverIdentifiers, localProgress float64) (Outcome, error) {
+	log := t.log.With().Str("book", book.BookName).Logger()
 
 	bookID, err := t.resolveBookID(ids)
 	if err != nil {
@@ -331,10 +330,14 @@ func (t *HardcoverTarget) startTracking(ids hardcoverIdentifiers, bookName strin
 
 	// the progress lives on a read of the user's book; the edition
 	// comes back on the created book, so page counts work even when
-	// the calibre book only knew the hardcover-id
+	// the calibre book only knew the hardcover-id. The read starts
+	// when the source says reading started, not now
 	edition := userBook.GetEdition().Id
 	pages := int(math.Round(float64(userBook.GetEdition().Pages) * (localProgress / 100)))
 	startedAt := time.Now()
+	if started := sourceStarted(book); !started.IsZero() {
+		startedAt = started
+	}
 	started, err := hardcover.StartBookProgress(t.ctx, t.getClient(), userBook.GetId(), pages, edition, startedAt)
 	if err != nil {
 		log.Error().Err(err).Msg("error starting progress")
@@ -344,8 +347,12 @@ func (t *HardcoverTarget) startTracking(ids hardcoverIdentifiers, bookName strin
 	if localProgress >= 100 {
 		// the book was created as finished, so only the read
 		// needs closing
+		finishedAt := time.Now()
+		if finished := sourceFinished(book); !finished.IsZero() {
+			finishedAt = finished
+		}
 		readId := started.InsertUserBookRead.Id
-		_, err = hardcover.FinishBookProgress(t.ctx, t.getClient(), readId, pages, edition, startedAt, time.Now())
+		_, err = hardcover.FinishBookProgress(t.ctx, t.getClient(), readId, pages, edition, startedAt, finishedAt)
 		if err != nil {
 			log.Error().Err(err).Msg("error finishing book")
 			return OutcomeUpdated, err
@@ -374,7 +381,7 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 		if errors.Is(err, ErrNotTracked) {
 			// the book isn't on the account yet - add it, and the
 			// next run will find and update it like any other
-			return t.startTracking(ids, book.Current.BookName, localProgress)
+			return t.startTracking(book.Current, ids, localProgress)
 		}
 		return OutcomeUpdated, err
 	}
@@ -395,9 +402,22 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 	pages := float64(bookProgress.pages)
 	progress := float64(localProgress / 100)
 	newPagesCount := int(math.Round(pages * progress))
+	// the read times come from the source when it knows them: a read
+	// that doesn't exist yet starts when the user started reading (or
+	// when progress last changed), an in-progress update keeps the
+	// remote start, and finishing uses the source's finished time
 	startTime := time.Now()
 	if bookProgress.startTime != nil {
 		startTime = *bookProgress.startTime
+	}
+	if started := sourceStarted(book.Current); !started.IsZero() {
+		if bookProgress.readId == nil || localProgress >= 100 {
+			startTime = started
+		}
+	}
+	finishedAt := time.Now()
+	if finished := sourceFinished(book.Current); !finished.IsZero() {
+		finishedAt = finished
 	}
 
 	// one info line per book carries the outcome; anything more
@@ -415,6 +435,7 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 				bookProgress.edition,
 				privacy,
 				startTime,
+				finishedAt,
 			)
 			if err != nil {
 				log.Error().Err(err).Msg("error finishing book")
@@ -439,7 +460,7 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 		summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would start progress")
 		return OutcomeUpdated, nil
 	}
-	err = t.startProgress(bookProgress.bookId, bookProgress.userBookId, newPagesCount, bookProgress.edition, bookProgress.status, privacy)
+	err = t.startProgress(bookProgress.bookId, bookProgress.userBookId, newPagesCount, bookProgress.edition, bookProgress.status, privacy, startTime)
 	if err != nil {
 		log.Error().Err(err).Msg("error starting progress")
 		return OutcomeUpdated, err

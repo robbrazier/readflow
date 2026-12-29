@@ -8,6 +8,25 @@ import (
 	"github.com/Khan/genqlient/graphql"
 )
 
+// Date object that allows for incomplete date values (fuzzy)
+type FuzzyDateInput struct {
+	// Numeric Year (2017)
+	Year int `json:"year"`
+	// Numeric Month (3)
+	Month int `json:"month"`
+	// Numeric Day (24)
+	Day int `json:"day"`
+}
+
+// GetYear returns FuzzyDateInput.Year, and is useful for accessing the field via an interface.
+func (v *FuzzyDateInput) GetYear() int { return v.Year }
+
+// GetMonth returns FuzzyDateInput.Month, and is useful for accessing the field via an interface.
+func (v *FuzzyDateInput) GetMonth() int { return v.Month }
+
+// GetDay returns FuzzyDateInput.Day, and is useful for accessing the field via an interface.
+func (v *FuzzyDateInput) GetDay() int { return v.Day }
+
 // GetUserMediaByIdMedia includes the requested fields of the GraphQL type Media.
 // The GraphQL type's documentation follows.
 //
@@ -168,6 +187,8 @@ type __UpdateProgressInput struct {
 	Progress        int             `json:"progress"`
 	ProgressVolumes int             `json:"progressVolumes"`
 	Status          MediaListStatus `json:"status"`
+	StartedAt       *FuzzyDateInput `json:"startedAt"`
+	CompletedAt     *FuzzyDateInput `json:"completedAt"`
 }
 
 // GetMediaId returns __UpdateProgressInput.MediaId, and is useful for accessing the field via an interface.
@@ -181,6 +202,12 @@ func (v *__UpdateProgressInput) GetProgressVolumes() int { return v.ProgressVolu
 
 // GetStatus returns __UpdateProgressInput.Status, and is useful for accessing the field via an interface.
 func (v *__UpdateProgressInput) GetStatus() MediaListStatus { return v.Status }
+
+// GetStartedAt returns __UpdateProgressInput.StartedAt, and is useful for accessing the field via an interface.
+func (v *__UpdateProgressInput) GetStartedAt() *FuzzyDateInput { return v.StartedAt }
+
+// GetCompletedAt returns __UpdateProgressInput.CompletedAt, and is useful for accessing the field via an interface.
+func (v *__UpdateProgressInput) GetCompletedAt() *FuzzyDateInput { return v.CompletedAt }
 
 // The query executed by GetUserMediaById.
 const GetUserMediaById_Operation = `
@@ -227,8 +254,8 @@ func GetUserMediaById(
 
 // The mutation executed by UpdateProgress.
 const UpdateProgress_Operation = `
-mutation UpdateProgress ($mediaId: Int, $progress: Int, $progressVolumes: Int, $status: MediaListStatus) {
-	SaveMediaListEntry(progress: $progress, progressVolumes: $progressVolumes, mediaId: $mediaId, status: $status) {
+mutation UpdateProgress ($mediaId: Int, $progress: Int, $progressVolumes: Int, $status: MediaListStatus, $startedAt: FuzzyDateInput, $completedAt: FuzzyDateInput) {
+	SaveMediaListEntry(progress: $progress, progressVolumes: $progressVolumes, mediaId: $mediaId, status: $status, startedAt: $startedAt, completedAt: $completedAt) {
 		id
 		mediaId
 		progress
@@ -245,6 +272,8 @@ func UpdateProgress(
 	progress int,
 	progressVolumes int,
 	status MediaListStatus,
+	startedAt *FuzzyDateInput,
+	completedAt *FuzzyDateInput,
 ) (data_ *UpdateProgressResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UpdateProgress",
@@ -254,6 +283,8 @@ func UpdateProgress(
 			Progress:        progress,
 			ProgressVolumes: progressVolumes,
 			Status:          status,
+			StartedAt:       startedAt,
+			CompletedAt:     completedAt,
 		},
 	}
 

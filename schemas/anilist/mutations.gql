@@ -1,5 +1,14 @@
-mutation UpdateProgress($mediaId: Int, $progress: Int, $progressVolumes: Int, $status: MediaListStatus) {
-  SaveMediaListEntry(progress: $progress, progressVolumes: $progressVolumes, mediaId: $mediaId, status: $status) {
+mutation UpdateProgress(
+  $mediaId: Int,
+  $progress: Int,
+  $progressVolumes: Int,
+  $status: MediaListStatus,
+  # @genqlient(pointer: true)
+  $startedAt: FuzzyDateInput,
+  # @genqlient(pointer: true)
+  $completedAt: FuzzyDateInput
+) {
+  SaveMediaListEntry(progress: $progress, progressVolumes: $progressVolumes, mediaId: $mediaId, status: $status, startedAt: $startedAt, completedAt: $completedAt) {
     id
     mediaId
     progress

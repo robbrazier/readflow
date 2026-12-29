@@ -20,6 +20,12 @@ type Book struct {
 	HardcoverEditionID *string  `db:"hardcover_edition_id"`
 	ProgressPercent    *float64 `db:"progress_percent"`
 	ChapterCount       *int     `db:"chapter_count"`
+	// reading timestamps from the source, all zero when unknown: when
+	// the user started the book, when reading progress last changed,
+	// and when the read status flipped to finished
+	StartedAt   Time `db:"started_at"`
+	LastUpdated Time `db:"last_updated"`
+	FinishedAt  Time `db:"finished_at"`
 }
 
 type BookContext struct {

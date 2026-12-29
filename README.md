@@ -109,6 +109,13 @@ readflow sync --dry-run
 > [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated).
 > Progress updates to books already on your account don't change their privacy.
 
+> [!NOTE]
+> When the `database` source is used, reading dates come from calibre-web
+> as well: a new Hardcover read starts on the day you started the book,
+> finishing uses the day the read status flipped, and new Anilist entries
+> get `startedAt`/`completedAt`. The CWA API doesn't expose reading
+> timestamps yet, so the `cwa` source falls back to the sync time.
+
 ![Calibre-Web Identifier Format](.github/readme/calibreweb-identifier.png)
 ![Calibre Identifier Format](.github/readme/calibre-identifier.png)
 

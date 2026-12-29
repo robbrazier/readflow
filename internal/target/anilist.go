@@ -2,8 +2,10 @@ package target
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/Khan/genqlient/graphql"
 	"github.com/RobBrazier/readflow/internal/config"
@@ -28,6 +30,23 @@ func dereferenceDefault[T any](pointer *T, defaultValue T) T {
 		return defaultValue
 	}
 	return *pointer
+}
+
+// fuzzyDate converts a timestamp into Anilist's fuzzy date input; nil
+// when the time is unknown, which leaves whatever Anilist has alone
+func fuzzyDate(t time.Time) *anilist.FuzzyDateInput {
+	if t.IsZero() {
+		return nil
+	}
+	return &anilist.FuzzyDateInput{
+		Year:  t.Year(),
+		Month: int(t.Month()),
+		Day:   t.Day(),
+	}
+}
+
+func fuzzyDateString(date *anilist.FuzzyDateInput) string {
+	return fmt.Sprintf("%04d-%02d-%02d", date.Year, date.Month, date.Day)
 }
 
 func (t *AnilistTarget) getClient() graphql.Client {
@@ -127,6 +146,7 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (Outcome, erro
 	maxVolumes := current.Media.Volumes
 	maxChapters := current.Media.Chapters
 	status := current.Media.MediaListEntry.Status
+	entryExisted := status != ""
 
 	remoteVolumes := current.Media.MediaListEntry.ProgressVolumes
 	remoteChapters := current.Media.MediaListEntry.Progress
@@ -157,28 +177,47 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (Outcome, erro
 		status = anilist.MediaListStatusCompleted
 	}
 
-	if t.DryRun {
-		log.Info().
+	// dates come from the source when it knows them: an entry that
+	// doesn't exist yet starts when the user started reading, and
+	// finishing records the source's finished time; existing entries
+	// keep their started date
+	var startedAt, completedAt *anilist.FuzzyDateInput
+	if !entryExisted {
+		startedAt = fuzzyDate(sourceStarted(book.Current))
+	}
+	if status == anilist.MediaListStatusCompleted {
+		completedAt = fuzzyDate(sourceFinished(book.Current))
+	}
+
+	// the single info line per book carries the outcome; the dates
+	// show up when the source knows them
+	logProgress := func(message string) {
+		event := log.Info().
 			Str("title", title).
 			Str("status", string(status)).
 			Int("volume", localVolumes).
-			Int("chapter", estimatedChapter).
-			Msg("Would update progress")
+			Int("chapter", estimatedChapter)
+		if startedAt != nil {
+			event.Str("startedAt", fuzzyDateString(startedAt))
+		}
+		if completedAt != nil {
+			event.Str("completedAt", fuzzyDateString(completedAt))
+		}
+		event.Msg(message)
+	}
+
+	if t.DryRun {
+		logProgress("Would update progress")
 		return OutcomeUpdated, nil
 	}
 
-	_, err = anilist.UpdateProgress(ctx, client, anilistId, estimatedChapter, localVolumes, status)
+	_, err = anilist.UpdateProgress(ctx, client, anilistId, estimatedChapter, localVolumes, status, startedAt, completedAt)
 	if err != nil {
 		log.Error().Err(err).Msg("error updating progress")
 		return OutcomeUpdated, err
 	}
 
-	log.Info().
-		Str("title", title).
-		Str("status", string(status)).
-		Int("volume", localVolumes).
-		Int("chapter", estimatedChapter).
-		Msg("Updated progress")
+	logProgress("Updated progress")
 
 	return OutcomeUpdated, nil
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/RobBrazier/readflow/internal/source"
 )
@@ -26,6 +27,8 @@ type fakeGraphQL struct {
 	noSlugMatch    bool             // serve no books for the slug lookup, like a typo'd slug
 	tracked        []map[string]any // variables of the TrackUserBook mutations
 	started        []map[string]any // variables of the StartBookProgress mutations
+	finished       []map[string]any // variables of the FinishBookProgress mutations
+	updated        []map[string]any // variables of the UpdateBookProgress mutations
 }
 
 func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
@@ -59,9 +62,10 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 			"book":      map[string]any{"id": 42, "slug": "the-hobbit", "title": "The Hobbit"},
 			"edition":   map[string]any{"id": 7, "pages": 100},
 			"user_book_reads": []map[string]any{{
-				"id":       9,
-				"progress": 50,
-				"edition":  map[string]any{"id": 7, "pages": 100},
+				"id":         9,
+				"progress":   50,
+				"started_at": "2026-01-15",
+				"edition":    map[string]any{"id": 7, "pages": 100},
 			}},
 		}}
 		if f.emptyBooks {
@@ -125,6 +129,12 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 					"insert_user_book_read": map[string]any{"id": 77},
 				},
 			})
+		case strings.Contains(body.Query, "UpdateBookProgress"):
+			f.updated = append(f.updated, body.Variables)
+			_, _ = w.Write([]byte(`{"data": {}}`))
+		case strings.Contains(body.Query, "FinishBookProgress"):
+			f.finished = append(f.finished, body.Variables)
+			_, _ = w.Write([]byte(`{"data": {}}`))
 		default:
 			f.mu.Unlock()
 			_, _ = w.Write([]byte(`{"data": {}}`))
@@ -139,12 +149,18 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 func hardcoverTarget(t *testing.T, dryRun bool) (*HardcoverTarget, *fakeGraphQL) {
 	t.Helper()
 	fake := &fakeGraphQL{}
+	target := hardcoverTargetWithFake(t, fake, dryRun)
+	return target, fake
+}
+
+func hardcoverTargetWithFake(t *testing.T, fake *fakeGraphQL, dryRun bool) *HardcoverTarget {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(fake.handler))
 	t.Cleanup(server.Close)
 
 	target := NewHardcoverTarget(context.Background(), dryRun).(*HardcoverTarget)
 	target.ApiUrl = server.URL
-	return target, fake
+	return target
 }
 
 func pointer[T any](value T) *T { return &value }
@@ -375,6 +391,82 @@ func TestHardcoverTargetStartProgressUsesUserBook(t *testing.T) {
 	}
 	if userBookId, _ := fake.started[0]["bookId"].(float64); int(userBookId) != 12 {
 		t.Errorf("StartBookProgress user_book_id = %v, want 12", fake.started[0]["bookId"])
+	}
+}
+
+// the three read-date cases, driven by source timestamps: a first read
+// starts on the source's date, an in-progress update keeps the remote
+// start, and finishing takes started and finished from the source
+func TestHardcoverTargetSourceTimes(t *testing.T) {
+	t.Run("start uses the source's started time", func(t *testing.T) {
+		fake := &fakeGraphQL{emptyReads: true}
+		target := hardcoverTargetWithFake(t, fake, false)
+		book := testBook(80.0)
+		book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
+		if _, err := target.UpdateReadStatus(book); err != nil {
+			t.Fatalf("UpdateReadStatus() error: %v", err)
+		}
+		if startedAt, _ := fake.started[0]["startedAt"].(string); startedAt != "2026-11-01" {
+			t.Errorf("StartBookProgress startedAt = %v, want 2026-11-01", fake.started[0]["startedAt"])
+		}
+	})
+
+	t.Run("updates keep the remote started time", func(t *testing.T) {
+		target, fake := hardcoverTarget(t, false)
+		book := testBook(80.0)
+		book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
+		if _, err := target.UpdateReadStatus(book); err != nil {
+			t.Fatalf("UpdateReadStatus() error: %v", err)
+		}
+		// the remote read in the fixture started on 2026-01-15; the
+		// source's start must not overwrite it
+		if startedAt, _ := fake.updated[0]["startedAt"].(string); startedAt != "2026-01-15" {
+			t.Errorf("UpdateBookProgress startedAt = %v, want the remote read's 2026-01-15", fake.updated[0]["startedAt"])
+		}
+	})
+
+	t.Run("finishing uses the source's started and finished times", func(t *testing.T) {
+		target, fake := hardcoverTarget(t, false)
+		book := testBook(100.0)
+		book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
+		book.Current.FinishedAt = source.Time{Time: time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)}
+		if _, err := target.UpdateReadStatus(book); err != nil {
+			t.Fatalf("UpdateReadStatus() error: %v", err)
+		}
+		if len(fake.finished) != 1 {
+			t.Fatalf("expected 1 FinishBookProgress mutation, got %d", len(fake.finished))
+		}
+		if startedAt, _ := fake.finished[0]["startedAt"].(string); startedAt != "2026-11-01" {
+			t.Errorf("FinishBookProgress startedAt = %v, want 2026-11-01", fake.finished[0]["startedAt"])
+		}
+		if finishedAt, _ := fake.finished[0]["finishedAt"].(string); finishedAt != "2026-12-20" {
+			t.Errorf("FinishBookProgress finishedAt = %v, want 2026-12-20", fake.finished[0]["finishedAt"])
+		}
+	})
+}
+
+// an untracked book added to the account gets its read dates from the
+// source as well
+func TestHardcoverTargetStartTrackingUsesSourceTimes(t *testing.T) {
+	fake := &fakeGraphQL{emptyBooks: true}
+	server := httptest.NewServer(http.HandlerFunc(fake.handler))
+	t.Cleanup(server.Close)
+
+	target := NewHardcoverTarget(context.Background(), false).(*HardcoverTarget)
+	target.ApiUrl = server.URL
+
+	book := testBook(100.0)
+	book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
+	book.Current.FinishedAt = source.Time{Time: time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)}
+
+	if _, err := target.UpdateReadStatus(book); err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	if startedAt, _ := fake.started[0]["startedAt"].(string); startedAt != "2026-11-01" {
+		t.Errorf("StartBookProgress startedAt = %v, want 2026-11-01", fake.started[0]["startedAt"])
+	}
+	if finishedAt, _ := fake.finished[0]["finishedAt"].(string); finishedAt != "2026-12-20" {
+		t.Errorf("FinishBookProgress finishedAt = %v, want 2026-12-20", fake.finished[0]["finishedAt"])
 	}
 }
 
