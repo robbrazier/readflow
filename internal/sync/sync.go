@@ -45,30 +45,44 @@ func (a *syncAction) processTarget(
 ) {
 	defer wg.Done()
 
-	updated, upToDate, failed, skipped := 0, 0, 0, 0
+	// the eligible books are prefetched in one batch, so the loop
+	// below only does the per-book comparison and mutations
+	eligible := make([]source.BookContext, 0, len(reads))
 	for _, book := range reads {
 		name := book.Current.BookName
 		log := log.With().Str("target", t.GetName()).Str("book", name).Logger()
 		if !t.ShouldProcess(book) {
-			skipped++
 			log.Debug().Msg("Skipping processing of ineligible book")
 			continue
 		}
-		// the target logs the single summary line for this book, and
-		// reports the outcome
-		outcome, err := t.UpdateReadStatus(book)
-		if err != nil {
-			failed++
-			log.Error().Err(err).Msg("failed to update reading status")
-			continue
-		}
-		switch outcome {
-		case target.OutcomeUpdated:
-			updated++
-		case target.OutcomeUpToDate:
-			upToDate++
-		case target.OutcomeSkipped:
-			skipped++
+		eligible = append(eligible, book)
+	}
+
+	updated, upToDate, failed, skipped := 0, 0, 0, 0
+	skipped = len(reads) - len(eligible)
+	if err := t.Prepare(eligible); err != nil {
+		failed = len(eligible)
+		log.Error().Err(err).Msg("failed to prefetch remote state")
+	} else {
+		for _, book := range eligible {
+			name := book.Current.BookName
+			log := log.With().Str("target", t.GetName()).Str("book", name).Logger()
+			// the target logs the single summary line for this book, and
+			// reports the outcome
+			outcome, err := t.UpdateReadStatus(book)
+			if err != nil {
+				failed++
+				log.Error().Err(err).Msg("failed to update reading status")
+				continue
+			}
+			switch outcome {
+			case target.OutcomeUpdated:
+				updated++
+			case target.OutcomeUpToDate:
+				upToDate++
+			case target.OutcomeSkipped:
+				skipped++
+			}
 		}
 	}
 

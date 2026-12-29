@@ -52,32 +52,48 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 				},
 			},
 		})
-	case strings.Contains(body.Query, "GetUserBookBy"):
+	case strings.Contains(body.Query, "GetUserBooksBatch"):
 		f.mu.Lock()
 		f.lookups = append(f.lookups, body.Query)
-		userBooks := []map[string]any{{
-			"id":        12,
-			"status_id": 2, // in progress
-			"book_id":   42,
-			"book":      map[string]any{"id": 42, "slug": "the-hobbit", "title": "The Hobbit"},
-			"edition":   map[string]any{"id": 7, "pages": 100},
-			"user_book_reads": []map[string]any{{
-				"id":         9,
-				"progress":   50,
-				"started_at": "2026-01-15",
-				"edition":    map[string]any{"id": 7, "pages": 100},
-			}},
-		}}
+		// one row shape per identifier list, each with its own remote
+		// progress, so matching against the wrong list shows up
+		userBook := func(progress float64, withReads bool) map[string]any {
+			row := map[string]any{
+				"id":        12,
+				"status_id": 2, // in progress
+				"book_id":   42,
+				"book":      map[string]any{"id": 42, "slug": "the-hobbit", "title": "The Hobbit"},
+				"edition":   map[string]any{"id": 7, "pages": 100},
+			}
+			reads := []any{}
+			if withReads {
+				reads = []any{map[string]any{
+					"id":         9,
+					"progress":   progress,
+					"started_at": "2026-01-15",
+					"edition":    map[string]any{"id": 7, "pages": 100},
+				}}
+			}
+			row["user_book_reads"] = reads
+			return row
+		}
+		byEdition := []any{userBook(30, true)}
+		byBookId := []any{userBook(40, true)}
+		bySlug := []any{userBook(50, true)}
 		if f.emptyBooks {
-			userBooks = nil
+			byEdition, byBookId, bySlug = nil, nil, nil
 		} else if f.emptyReads {
-			userBooks[0]["user_book_reads"] = nil
+			byEdition[0] = userBook(30, false)
+			byBookId[0] = userBook(40, false)
+			bySlug[0] = userBook(50, false)
 		}
 		f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"data": map[string]any{
 				"me": []map[string]any{{
-					"user_books": userBooks,
+					"bySlug":    bySlug,
+					"byBookId":  byBookId,
+					"byEdition": byEdition,
 				}},
 			},
 		})
@@ -150,6 +166,8 @@ func hardcoverTarget(t *testing.T, dryRun bool) (*HardcoverTarget, *fakeGraphQL)
 	t.Helper()
 	fake := &fakeGraphQL{}
 	target := hardcoverTargetWithFake(t, fake, dryRun)
+	// prefetch the fixture's remote state like a real run would
+	prepareHardcover(t, target, testBook(0))
 	return target, fake
 }
 
@@ -161,6 +179,13 @@ func hardcoverTargetWithFake(t *testing.T, fake *fakeGraphQL, dryRun bool) *Hard
 	target := NewHardcoverTarget(context.Background(), dryRun).(*HardcoverTarget)
 	target.ApiUrl = server.URL
 	return target
+}
+
+func prepareHardcover(t *testing.T, target *HardcoverTarget, book source.BookContext) {
+	t.Helper()
+	if err := target.Prepare([]source.BookContext{book}); err != nil {
+		t.Fatalf("Prepare() error: %v", err)
+	}
 }
 
 func pointer[T any](value T) *T { return &value }
@@ -373,13 +398,12 @@ func TestHardcoverTargetUntrackedWithoutBookId(t *testing.T) {
 // user's book (id 12), not on the book itself (id 42)
 func TestHardcoverTargetStartProgressUsesUserBook(t *testing.T) {
 	fake := &fakeGraphQL{emptyReads: true}
-	server := httptest.NewServer(http.HandlerFunc(fake.handler))
-	t.Cleanup(server.Close)
+	target := hardcoverTargetWithFake(t, fake, false)
 
-	target := NewHardcoverTarget(context.Background(), false).(*HardcoverTarget)
-	target.ApiUrl = server.URL
+	book := testBook(80.0)
+	prepareHardcover(t, target, book)
 
-	outcome, err := target.UpdateReadStatus(testBook(80.0))
+	outcome, err := target.UpdateReadStatus(book)
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -470,53 +494,67 @@ func TestHardcoverTargetStartTrackingUsesSourceTimes(t *testing.T) {
 	}
 }
 
-// whichever identifiers a book carries decide which lookup query runs:
-// edition and book id when both are present, edition or book id alone,
-// and the legacy hardcover slug as the fallback
-func TestHardcoverTargetLookupByIdentifier(t *testing.T) {
+// every identifier kind must match the right prefetched row: edition
+// and book id are preferred (edition first when both are present), and
+// the legacy hardcover slug is the fallback - all matched from one
+// batched lookup for the whole run
+func TestHardcoverTargetMatchByIdentifier(t *testing.T) {
 	tests := []struct {
-		name       string
-		book       source.Book
-		wantLookup string
+		name        string
+		book        source.Book
+		wantOutcome Outcome
 	}{
+		// local == the remote progress of the row the identifiers
+		// should match (30 by edition, 40 by book id, 50 by slug)
 		{
-			name:       "slug fallback",
-			book:       source.Book{HardcoverSlug: pointer("the-hobbit")},
-			wantLookup: "GetUserBookBySlug",
+			name:        "edition id only",
+			book:        source.Book{HardcoverEditionID: pointer("7")},
+			wantOutcome: OutcomeUpToDate,
 		},
 		{
-			name:       "book id only",
-			book:       source.Book{HardcoverBookID: pointer("42")},
-			wantLookup: "GetUserBookByBookId",
+			name:        "book id only",
+			book:        source.Book{HardcoverBookID: pointer("42")},
+			wantOutcome: OutcomeUpToDate,
 		},
 		{
-			name:       "edition id only",
-			book:       source.Book{HardcoverEditionID: pointer("7")},
-			wantLookup: "GetUserBookByEdition",
+			name:        "slug fallback",
+			book:        source.Book{HardcoverSlug: pointer("the-hobbit")},
+			wantOutcome: OutcomeUpToDate,
 		},
 		{
-			name:       "book id and edition id",
-			book:       source.Book{HardcoverBookID: pointer("42"), HardcoverEditionID: pointer("7")},
-			wantLookup: "GetUserBookByEditionAndBookId",
+			name:        "edition id and book id",
+			book:        source.Book{HardcoverBookID: pointer("42"), HardcoverEditionID: pointer("7")},
+			wantOutcome: OutcomeUpToDate,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			target, fake := hardcoverTarget(t, false)
-
 			book := tt.book
 			book.BookName = "The Hobbit"
-			book.ProgressPercent = func(f float64) *float64 { return &f }(80.0)
+			// local == the remote progress of the row the identifiers
+			// must match, so only the right row reads as up to date
+			local := 50.0 // the slug row
+			if book.HardcoverEditionID != nil {
+				local = 30
+			} else if book.HardcoverBookID != nil {
+				local = 40
+			}
+			book.ProgressPercent = &local
 
-			if _, err := target.UpdateReadStatus(source.BookContext{Current: book}); err != nil {
+			fake := &fakeGraphQL{}
+			target := hardcoverTargetWithFake(t, fake, false)
+			prepareHardcover(t, target, source.BookContext{Current: book})
+
+			outcome, err := target.UpdateReadStatus(source.BookContext{Current: book})
+			if err != nil {
 				t.Fatalf("UpdateReadStatus() error: %v", err)
 			}
-			if len(fake.lookups) != 1 {
-				t.Fatalf("expected 1 lookup, got %d", len(fake.lookups))
+			if outcome != tt.wantOutcome {
+				t.Errorf("UpdateReadStatus() outcome = %v, want %v", outcome, tt.wantOutcome)
 			}
-			if !strings.Contains(fake.lookups[0], tt.wantLookup) {
-				t.Errorf("expected lookup %s, got %s", tt.wantLookup, fake.lookups[0])
+			if len(fake.lookups) != 1 {
+				t.Errorf("expected the whole run to use 1 batched lookup, got %d", len(fake.lookups))
 			}
 		})
 	}

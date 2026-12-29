@@ -4,33 +4,15 @@ query GetAccountPrivacy {
   }
 }
 
-query GetUserBookByEditionAndBookId($edition: Int!, $bookId: Int!) {
+query GetUserBooksBatch($slugs: [String!]!, $bookIds: [Int!]!, $editionIds: [Int!]!) {
   me {
-    user_books(where: {_or: [{edition_id: {_eq: $edition}}, {book: {id: {_eq: $bookId}}}]}) {
+    bySlug: user_books(where: {book: {slug: {_in: $slugs}}}) {
       ...userBookFields
     }
-  }
-}
-
-query GetUserBookByEdition($edition: Int!) {
-  me {
-    user_books(where: {edition_id: {_eq: $edition}}) {
+    byBookId: user_books(where: {book: {id: {_in: $bookIds}}}) {
       ...userBookFields
     }
-  }
-}
-
-query GetUserBookByBookId($bookId: Int!) {
-  me {
-    user_books(where: {book: {id: {_eq: $bookId}}}) {
-      ...userBookFields
-    }
-  }
-}
-
-query GetUserBookBySlug($slug: String!) {
-  me {
-    user_books(where: {book: {slug: {_eq: $slug}}}) {
+    byEdition: user_books(where: {edition_id: {_in: $editionIds}}) {
       ...userBookFields
     }
   }
