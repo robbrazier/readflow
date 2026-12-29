@@ -36,7 +36,20 @@ query GetUserBookBySlug($slug: String!) {
   }
 }
 
+query GetBookIdBySlug($slug: String!) {
+  books(where: {slug: {_eq: $slug}}) {
+    id
+  }
+}
+
+query GetBookIdByEdition($editionId: Int!) {
+  editions(where: {id: {_eq: $editionId}}) {
+    book_id
+  }
+}
+
 fragment userBookFields on user_books {
+  id
   status_id
   book_id
   book {

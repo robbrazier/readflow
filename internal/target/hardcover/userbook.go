@@ -3,6 +3,7 @@ package hardcover
 // userBookMethods is the shared shape of the user_books rows returned by
 // the GetUserBook* lookup queries (they all spread the same fragment)
 type userBookMethods interface {
+	GetId() int
 	GetStatusId() int
 	GetBookId() int
 	GetBook() userBookFieldsBookBooks

@@ -20,8 +20,12 @@ type fakeGraphQL struct {
 	mutations      int
 	privacy        *int
 	privacyQueries int
-	lookups        []string // operation names of the user_books lookups
-	emptyBooks     bool     // serve no user_books, like a book not on the account
+	lookups        []string         // operation names of the user_books lookups
+	emptyBooks     bool             // serve no user_books, like a book not on the account
+	emptyReads     bool             // serve a user_book without reads, like one never started
+	noSlugMatch    bool             // serve no books for the slug lookup, like a typo'd slug
+	tracked        []map[string]any // variables of the TrackUserBook mutations
+	started        []map[string]any // variables of the StartBookProgress mutations
 }
 
 func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +53,7 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.lookups = append(f.lookups, body.Query)
 		userBooks := []map[string]any{{
+			"id":        12,
 			"status_id": 2, // in progress
 			"book_id":   42,
 			"book":      map[string]any{"id": 42, "slug": "the-hobbit", "title": "The Hobbit"},
@@ -61,6 +66,8 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 		}}
 		if f.emptyBooks {
 			userBooks = nil
+		} else if f.emptyReads {
+			userBooks[0]["user_book_reads"] = nil
 		}
 		f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -70,19 +77,60 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 				}},
 			},
 		})
+	case strings.Contains(body.Query, "GetBookIdByEdition"):
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"editions": []map[string]any{{"book_id": 42}},
+			},
+		})
+	case strings.Contains(body.Query, "GetBookIdBySlug"):
+		books := []map[string]any{{"id": 42}}
+		if f.noSlugMatch {
+			books = nil
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"books": books,
+			},
+		})
 	case strings.Contains(body.Query, "mutation"):
 		f.mu.Lock()
 		f.mutations++
-		// ChangeBookStatus creates the book, and must carry the
-		// account's privacy setting with it
-		if strings.Contains(body.Query, "ChangeBookStatus") {
+		// ChangeBookStatus and TrackUserBook create or move the book,
+		// and must carry the account's privacy setting with it
+		if strings.Contains(body.Query, "ChangeBookStatus") || strings.Contains(body.Query, "TrackUserBook") {
 			if privacy, ok := body.Variables["privacySettingId"].(float64); ok {
 				id := int(privacy)
 				f.privacy = &id
 			}
 		}
+		switch {
+		case strings.Contains(body.Query, "TrackUserBook"):
+			f.tracked = append(f.tracked, body.Variables)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"insert_user_book": map[string]any{
+						"error": nil,
+						"user_book": map[string]any{
+							"id":      55,
+							"edition": map[string]any{"id": 7, "pages": 100},
+						},
+					},
+				},
+			})
+		case strings.Contains(body.Query, "StartBookProgress"):
+			f.started = append(f.started, body.Variables)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"insert_user_book_read": map[string]any{"id": 77},
+				},
+			})
+		default:
+			f.mu.Unlock()
+			_, _ = w.Write([]byte(`{"data": {}}`))
+			return
+		}
 		f.mu.Unlock()
-		_, _ = w.Write([]byte(`{"data": {}}`))
 	default:
 		_, _ = w.Write([]byte(`{"data": {}}`))
 	}
@@ -203,10 +251,90 @@ func TestHardcoverTargetPrivacyFetchedOnce(t *testing.T) {
 	}
 }
 
-// a book with hardcover identifiers that isn't on the account is
-// skipped with a warning, not failed
-func TestHardcoverTargetNotTracked(t *testing.T) {
+// a book with hardcover identifiers that isn't on the account yet is
+// added: the user_book is created (respecting the account's privacy
+// setting) and the local progress becomes its first read, so the next
+// run updates the book like any other
+func TestHardcoverTargetStartTracking(t *testing.T) {
+	tests := []struct {
+		name          string
+		localPercent  float64
+		wantMutations int
+		wantStatus    int
+		wantOutcome   Outcome
+	}{
+		// tracking + starting the read
+		{"in progress", 80.0, 2, 2, OutcomeUpdated},
+		// tracking + the read + finishing it
+		{"finished", 100.0, 3, 3, OutcomeUpdated},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := &fakeGraphQL{emptyBooks: true}
+			server := httptest.NewServer(http.HandlerFunc(fake.handler))
+			t.Cleanup(server.Close)
+
+			target := NewHardcoverTarget(context.Background(), false).(*HardcoverTarget)
+			target.ApiUrl = server.URL
+
+			outcome, err := target.UpdateReadStatus(testBook(tt.localPercent))
+			if err != nil {
+				t.Fatalf("UpdateReadStatus() error: %v", err)
+			}
+			if outcome != tt.wantOutcome {
+				t.Errorf("UpdateReadStatus() outcome = %v, want %v", outcome, tt.wantOutcome)
+			}
+			if fake.mutations != tt.wantMutations {
+				t.Errorf("expected %d mutations for an untracked book, got %d", tt.wantMutations, fake.mutations)
+			}
+			if len(fake.tracked) != 1 {
+				t.Fatalf("expected 1 TrackUserBook mutation, got %d", len(fake.tracked))
+			}
+			if bookId, _ := fake.tracked[0]["bookId"].(float64); int(bookId) != 42 {
+				t.Errorf("TrackUserBook bookId = %v, want 42 (resolved by slug)", fake.tracked[0]["bookId"])
+			}
+			if status, _ := fake.tracked[0]["status"].(float64); int(status) != tt.wantStatus {
+				t.Errorf("TrackUserBook status = %v, want %d", fake.tracked[0]["status"], tt.wantStatus)
+			}
+			if fake.privacy == nil || *fake.privacy != 3 {
+				t.Errorf("privacy setting %v sent, want the account's 3", fake.privacy)
+			}
+			if len(fake.started) == 1 {
+				// the read hangs off the user's book (55), not the book (42)
+				if userBookId, _ := fake.started[0]["bookId"].(float64); int(userBookId) != 55 {
+					t.Errorf("StartBookProgress user_book_id = %v, want 55", fake.started[0]["bookId"])
+				}
+			}
+		})
+	}
+}
+
+// in dry-run, an untracked book is reported as a would-be change, but
+// nothing is sent
+func TestHardcoverTargetStartTrackingDryRun(t *testing.T) {
 	fake := &fakeGraphQL{emptyBooks: true}
+	server := httptest.NewServer(http.HandlerFunc(fake.handler))
+	t.Cleanup(server.Close)
+
+	target := NewHardcoverTarget(context.Background(), true).(*HardcoverTarget)
+	target.ApiUrl = server.URL
+
+	outcome, err := target.UpdateReadStatus(testBook(80.0))
+	if err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	if outcome != OutcomeUpdated {
+		t.Errorf("expected the untracked book to count as updated, got %v", outcome)
+	}
+	if fake.mutations != 0 {
+		t.Errorf("dry run sent %d mutations, want 0", fake.mutations)
+	}
+}
+
+// without a usable book id (a slug that matches nothing on Hardcover,
+// and no hardcover-id), the book can't be tracked and is skipped
+func TestHardcoverTargetUntrackedWithoutBookId(t *testing.T) {
+	fake := &fakeGraphQL{emptyBooks: true, noSlugMatch: true}
 	server := httptest.NewServer(http.HandlerFunc(fake.handler))
 	t.Cleanup(server.Close)
 
@@ -218,10 +346,35 @@ func TestHardcoverTargetNotTracked(t *testing.T) {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
 	if outcome != OutcomeSkipped {
-		t.Errorf("expected the untracked book to be skipped, got %v", outcome)
+		t.Errorf("expected the unresolvable book to be skipped, got %v", outcome)
 	}
 	if fake.mutations != 0 {
-		t.Errorf("expected no mutations for an untracked book, got %d", fake.mutations)
+		t.Errorf("expected no mutations for an unresolvable book, got %d", fake.mutations)
+	}
+}
+
+// a tracked book that has never been started gets its first read on the
+// user's book (id 12), not on the book itself (id 42)
+func TestHardcoverTargetStartProgressUsesUserBook(t *testing.T) {
+	fake := &fakeGraphQL{emptyReads: true}
+	server := httptest.NewServer(http.HandlerFunc(fake.handler))
+	t.Cleanup(server.Close)
+
+	target := NewHardcoverTarget(context.Background(), false).(*HardcoverTarget)
+	target.ApiUrl = server.URL
+
+	outcome, err := target.UpdateReadStatus(testBook(80.0))
+	if err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	if outcome != OutcomeUpdated {
+		t.Errorf("expected the book to be updated, got %v", outcome)
+	}
+	if len(fake.started) != 1 {
+		t.Fatalf("expected 1 StartBookProgress mutation, got %d", len(fake.started))
+	}
+	if userBookId, _ := fake.started[0]["bookId"].(float64); int(userBookId) != 12 {
+		t.Errorf("StartBookProgress user_book_id = %v, want 12", fake.started[0]["bookId"])
 	}
 }
 

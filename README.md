@@ -101,9 +101,12 @@ readflow sync --dry-run
 > or [anilist:53390](https://anilist.co/manga/53390/Attack-on-Titan/)
 
 > [!NOTE]
-> Books that readflow creates on your Hardcover account inherit your
-> Hardcover account privacy setting, so private accounts stay private -
-> the same behaviour as [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated).
+> Books missing from your Hardcover account are added automatically when
+> progress is reported for them - created from `hardcover-id`, or by
+> looking the book up on Hardcover by its edition id or slug. They
+> inherit your Hardcover account privacy setting, so private accounts
+> stay private - the same behaviour as
+> [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated).
 > Progress updates to books already on your account don't change their privacy.
 
 ![Calibre-Web Identifier Format](.github/readme/calibreweb-identifier.png)

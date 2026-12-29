@@ -3,6 +3,7 @@ package target
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -30,13 +31,14 @@ type HardcoverTarget struct {
 }
 
 type hardcoverProgress struct {
-	bookId    int
-	readId    *int
-	status    int
-	pages     int
-	progress  float32
-	startTime *time.Time
-	edition   int
+	bookId     int
+	userBookId int
+	readId     *int
+	status     int
+	pages      int
+	progress   float32
+	startTime  *time.Time
+	edition    int
 }
 
 // ErrNotTracked: the book has hardcover identifiers, but the account
@@ -168,10 +170,11 @@ func (t *HardcoverTarget) getCurrentBookProgress(ids hardcoverIdentifiers) (*har
 	userBook := books[0]
 
 	result := hardcoverProgress{
-		bookId:  userBook.GetBookId(),
-		status:  userBook.GetStatusId(),
-		pages:   userBook.GetEdition().Pages,
-		edition: userBook.GetEdition().Id,
+		bookId:     userBook.GetBookId(),
+		userBookId: userBook.GetId(),
+		status:     userBook.GetStatusId(),
+		pages:      userBook.GetEdition().Pages,
+		edition:    userBook.GetEdition().Id,
 	}
 
 	reads := userBook.GetUserBookReads()
@@ -232,7 +235,7 @@ func (t *HardcoverTarget) finishProgress(
 	return err
 }
 
-func (t *HardcoverTarget) startProgress(bookId, pages, edition, status, privacy int) error {
+func (t *HardcoverTarget) startProgress(bookId, userBookId, pages, edition, status, privacy int) error {
 	startTime := time.Now()
 	ctx := t.ctx
 	client := t.getClient()
@@ -242,8 +245,115 @@ func (t *HardcoverTarget) startProgress(bookId, pages, edition, status, privacy 
 			return err
 		}
 	}
-	_, err := hardcover.StartBookProgress(ctx, client, bookId, pages, edition, startTime)
+	// the read hangs off the user's book, not the book itself
+	_, err := hardcover.StartBookProgress(ctx, client, userBookId, pages, edition, startTime)
 	return err
+}
+
+// resolveBookID works out which Hardcover book a calibre book refers to
+// when the account doesn't track it yet: the hardcover-id identifier is
+// used directly, and otherwise the book is looked up by its edition id
+// or slug. It returns 0 when nothing resolves to a book id
+func (t *HardcoverTarget) resolveBookID(ids hardcoverIdentifiers) (int, error) {
+	ctx := t.ctx
+	client := t.getClient()
+	switch {
+	case ids.bookID != nil:
+		return *ids.bookID, nil
+	case ids.editionID != nil:
+		response, err := hardcover.GetBookIdByEdition(ctx, client, *ids.editionID)
+		if err != nil {
+			return 0, err
+		}
+		if editions := response.GetEditions(); len(editions) > 0 {
+			return editions[0].GetBookId(), nil
+		}
+	case ids.slug != nil:
+		response, err := hardcover.GetBookIdBySlug(ctx, client, *ids.slug)
+		if err != nil {
+			return 0, err
+		}
+		if books := response.GetBooks(); len(books) > 0 {
+			return books[0].GetId(), nil
+		}
+	}
+	return 0, nil
+}
+
+// startTracking adds a book the account doesn't track yet: it creates the
+// user's book with the account's privacy setting and the status matching
+// the local progress, then records that progress as the first read, so
+// the next run finds and updates the book like any other
+func (t *HardcoverTarget) startTracking(ids hardcoverIdentifiers, bookName string, localProgress float64) (Outcome, error) {
+	log := t.log.With().Str("book", bookName).Logger()
+
+	bookID, err := t.resolveBookID(ids)
+	if err != nil {
+		return OutcomeUpdated, err
+	}
+	if bookID == 0 {
+		log.Warn().Msg("No hardcover-id and the book could not be found by edition or slug - cannot start tracking it")
+		return OutcomeSkipped, nil
+	}
+
+	if t.DryRun {
+		log.Info().Float64("local", localProgress).Msg("Would add book to Hardcover")
+		return OutcomeUpdated, nil
+	}
+
+	// adding the book creates it on the account, which inherits
+	// the account's privacy setting
+	privacy, err := t.getPrivacySetting()
+	if err != nil {
+		return OutcomeUpdated, err
+	}
+
+	status := 2 // in progress
+	if localProgress >= 100 {
+		status = 3 // finished
+	}
+	editionID := 0
+	if ids.editionID != nil {
+		editionID = *ids.editionID
+	}
+	created, err := hardcover.TrackUserBook(t.ctx, t.getClient(), bookID, editionID, status, privacy)
+	if err != nil {
+		log.Error().Err(err).Msg("error adding book to Hardcover")
+		return OutcomeUpdated, err
+	}
+	insert := created.GetInsertUserBook()
+	userBook := insert.GetUserBook()
+	if userBook.GetId() == 0 {
+		err = fmt.Errorf("hardcover refused to add the book: %s", insert.GetError())
+		log.Error().Err(err).Msg("error adding book to Hardcover")
+		return OutcomeUpdated, err
+	}
+
+	// the progress lives on a read of the user's book; the edition
+	// comes back on the created book, so page counts work even when
+	// the calibre book only knew the hardcover-id
+	edition := userBook.GetEdition().Id
+	pages := int(math.Round(float64(userBook.GetEdition().Pages) * (localProgress / 100)))
+	startedAt := time.Now()
+	started, err := hardcover.StartBookProgress(t.ctx, t.getClient(), userBook.GetId(), pages, edition, startedAt)
+	if err != nil {
+		log.Error().Err(err).Msg("error starting progress")
+		return OutcomeUpdated, err
+	}
+
+	if localProgress >= 100 {
+		// the book was created as finished, so only the read
+		// needs closing
+		readId := started.InsertUserBookRead.Id
+		_, err = hardcover.FinishBookProgress(t.ctx, t.getClient(), readId, pages, edition, startedAt, time.Now())
+		if err != nil {
+			log.Error().Err(err).Msg("error finishing book")
+			return OutcomeUpdated, err
+		}
+	}
+
+	summary(log, localProgress, 0).Int("pages", pages).Msg("Added book to Hardcover")
+	return OutcomeUpdated, nil
 }
 
 // UpdateReadStatus brings Hardcover in line with the local progress. It
@@ -258,13 +368,13 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 		return OutcomeSkipped, nil
 	}
 	localProgress := *localProgressPointer
-	bookProgress, err := t.getCurrentBookProgress(t.parseHardcoverIdentifiers(book.Current))
+	ids := t.parseHardcoverIdentifiers(book.Current)
+	bookProgress, err := t.getCurrentBookProgress(ids)
 	if err != nil {
 		if errors.Is(err, ErrNotTracked) {
-			t.log.Warn().
-				Str("book", book.Current.BookName).
-				Msg("Book not tracked on your Hardcover account - nothing to update")
-			return OutcomeSkipped, nil
+			// the book isn't on the account yet - add it, and the
+			// next run will find and update it like any other
+			return t.startTracking(ids, book.Current.BookName, localProgress)
 		}
 		return OutcomeUpdated, err
 	}
@@ -329,7 +439,7 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 		summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would start progress")
 		return OutcomeUpdated, nil
 	}
-	err = t.startProgress(bookProgress.bookId, newPagesCount, bookProgress.edition, bookProgress.status, privacy)
+	err = t.startProgress(bookProgress.bookId, bookProgress.userBookId, newPagesCount, bookProgress.edition, bookProgress.status, privacy)
 	if err != nil {
 		log.Error().Err(err).Msg("error starting progress")
 		return OutcomeUpdated, err

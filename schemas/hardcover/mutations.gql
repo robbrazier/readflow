@@ -4,7 +4,13 @@ mutation ChangeBookStatus($bookId: Int!, $status: Int, $privacySettingId: Int!) 
   }
 }
 
-mutation StartBookProgress($bookId: Int!, $pages: Int, $editionId: Int, $startedAt: date) {
+mutation StartBookProgress(
+  $bookId: Int!,
+  $pages: Int,
+  # @genqlient(omitempty: true)
+  $editionId: Int,
+  $startedAt: date
+) {
   insert_user_book_read(user_book_id: $bookId, user_book_read: {
     progress_pages: $pages,
     edition_id: $editionId,
@@ -32,5 +38,29 @@ mutation FinishBookProgress($id: Int!, $pages: Int, $editionId: Int, $startedAt:
     finished_at: $finishedAt,
   }) {
     id
+  }
+}
+
+mutation TrackUserBook(
+  $bookId: Int!,
+  # @genqlient(omitempty: true)
+  $editionId: Int,
+  $status: Int!,
+  $privacySettingId: Int!
+) {
+  insert_user_book(object: {
+    book_id: $bookId,
+    edition_id: $editionId,
+    status_id: $status,
+    privacy_setting_id: $privacySettingId,
+  }) {
+    error
+    user_book {
+      id
+      edition {
+        id
+        pages
+      }
+    }
   }
 }
