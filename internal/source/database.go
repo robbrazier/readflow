@@ -36,6 +36,7 @@ func (s *databaseSource) getDb() *sqlx.DB {
 		log.Fatal().
 			Err(err).
 			Str("config key", "source.database.calibre").
+			Str("config value", calibreDb).
 			Msg("Unable to read calibre database")
 	}
 	calibreWebDb := config.Get().String("source.database.calibre_web")
@@ -43,6 +44,7 @@ func (s *databaseSource) getDb() *sqlx.DB {
 		log.Fatal().
 			Err(err).
 			Str("config key", "source.database.calibre_web").
+			Str("config value", calibreWebDb).
 			Msg("Unable to read calibre-web database")
 	}
 	db := sqlx.MustConnect("sqlite", s.getReadOnlyDbString(calibreWebDb))
