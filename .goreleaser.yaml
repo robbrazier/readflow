@@ -3,6 +3,11 @@
 
 version: 2
 
+release:
+  # prereleases (e.g. v1.1.0-rc.1) are detected from the tag and
+  # published as prereleases
+  prerelease: auto
+
 before:
   hooks:
     - just generate
@@ -23,8 +28,10 @@ dockers_v2:
       - "ghcr.io/robbrazier/readflow"
     tags:
       - "{{ .Version }}"
-      - "v{{ .Major }}"
-      - latest
+      # prereleases (e.g. v1.1.0-rc.1) must not move the floating
+      # stable tags, so they only get their exact version
+      - '{{ if not .Prerelease }}v{{ .Major }}{{ end }}'
+      - '{{ if not .Prerelease }}latest{{ end }}'
     platforms:
       - linux/amd64
     extra_files:
