@@ -94,10 +94,10 @@ readflow sync --dry-run
 > [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated)
 > writes:
 >
-> e.g. [hardcover-edition:67890](https://hardcover.app/books/1/editions/67890),
-> [hardcover-id:12345](https://hardcover.app/books/12345),
+> e.g. [hardcover-edition:31195795](https://hardcover.app/editions/31195795),
+> [hardcover-id:2459845](https://hardcover.app/id/book/2459845),
 > [hardcover:the-hobbit](https://hardcover.app/books/the-hobbit)
-> or [anilist:53390](https://anilist.co/manga/53390/Attack-on-Titan/)
+> or [anilist:53390](https://anilist.co/manga/53390)
 
 > [!NOTE]
 > Books missing from your Hardcover account are added automatically when
