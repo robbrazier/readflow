@@ -144,7 +144,13 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (bool, error) 
 			Msg("Up to date")
 		return false, nil
 	}
-	if status == "" {
+	// pushing progress means the book is being read again: paused, dropped
+	// and planning entries (and entries not on the list at all) move back
+	// to reading. Repeating entries keep their status (a re-read is already
+	// active), and finishing a book still becomes completed below
+	if status != anilist.MediaListStatusCurrent &&
+		status != anilist.MediaListStatusRepeating &&
+		status != anilist.MediaListStatusCompleted {
 		status = anilist.MediaListStatusCurrent
 	}
 	if estimatedChapter == maxChapters {
