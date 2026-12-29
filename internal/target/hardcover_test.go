@@ -1,6 +1,7 @@
 package target
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/RobBrazier/readflow/internal/source"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 )
 
 // a fake GraphQL server that answers the lookup queries with a known
@@ -415,6 +418,30 @@ func TestHardcoverTargetStartProgressUsesUserBook(t *testing.T) {
 	}
 	if userBookId, _ := fake.started[0]["bookId"].(float64); int(userBookId) != 12 {
 		t.Errorf("StartBookProgress user_book_id = %v, want 12", fake.started[0]["bookId"])
+	}
+}
+
+// the summary line carries the source's reading dates, so dry-runs and
+// live runs both show what the writes would carry
+func TestHardcoverTargetLogsSourceTimes(t *testing.T) {
+	var output bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&output)
+	t.Cleanup(func() { log.Logger = previous })
+
+	target, _ := hardcoverTarget(t, true)
+	book := testBook(100.0)
+	book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)}
+	book.Current.FinishedAt = source.Time{Time: time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)}
+
+	if _, err := target.UpdateReadStatus(book); err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	line := output.String()
+	for _, want := range []string{`"startedAt":"2026-11-01"`, `"finishedAt":"2026-12-20"`} {
+		if !strings.Contains(line, want) {
+			t.Errorf("expected the log line to contain %s, got: %s", want, line)
+		}
 	}
 }
 

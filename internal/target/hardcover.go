@@ -337,7 +337,7 @@ func (t *HardcoverTarget) startTracking(book source.Book, ids hardcoverIdentifie
 	}
 
 	if t.DryRun {
-		log.Info().Float64("local", localProgress).Msg("Would add book to Hardcover")
+		summary(log, book, localProgress, 0).Msg("Would add book to Hardcover")
 		return OutcomeUpdated, nil
 	}
 
@@ -400,7 +400,7 @@ func (t *HardcoverTarget) startTracking(book source.Book, ids hardcoverIdentifie
 		}
 	}
 
-	summary(log, localProgress, 0).Int("pages", pages).Msg("Added book to Hardcover")
+	summary(log, book, localProgress, 0).Int("pages", pages).Msg("Added book to Hardcover")
 	return OutcomeUpdated, nil
 }
 
@@ -430,7 +430,7 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 	log := t.log.With().Str("book", book.Current.BookName).Logger()
 
 	if localProgress <= remoteProgress {
-		summary(log, localProgress, remoteProgress).Msg("Up to date")
+		summary(log, book.Current, localProgress, remoteProgress).Msg("Up to date")
 		return OutcomeUpToDate, nil
 	}
 	// the writes below may create the book on the account, which
@@ -465,7 +465,7 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 	if bookProgress.readId != nil {
 		if progress == 1 { // 100%
 			if t.DryRun {
-				summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would finish book")
+				summary(log, book.Current, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would finish book")
 				return OutcomeUpdated, nil
 			}
 			err := t.finishProgress(
@@ -481,11 +481,11 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 				log.Error().Err(err).Msg("error finishing book")
 				return OutcomeUpdated, err
 			}
-			summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Finished book")
+			summary(log, book.Current, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Finished book")
 			return OutcomeUpdated, nil
 		}
 		if t.DryRun {
-			summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would update progress")
+			summary(log, book.Current, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would update progress")
 			return OutcomeUpdated, nil
 		}
 		err = t.updateProgress(*bookProgress.readId, bookProgress.bookId, newPagesCount, bookProgress.edition, bookProgress.status, privacy, startTime)
@@ -493,11 +493,11 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 			log.Error().Err(err).Msg("error updating progress")
 			return OutcomeUpdated, err
 		}
-		summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Updated progress")
+		summary(log, book.Current, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Updated progress")
 		return OutcomeUpdated, nil
 	}
 	if t.DryRun {
-		summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would start progress")
+		summary(log, book.Current, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Would start progress")
 		return OutcomeUpdated, nil
 	}
 	err = t.startProgress(bookProgress.bookId, bookProgress.userBookId, newPagesCount, bookProgress.edition, bookProgress.status, privacy, startTime)
@@ -505,15 +505,30 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 		log.Error().Err(err).Msg("error starting progress")
 		return OutcomeUpdated, err
 	}
-	summary(log, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Started progress")
+	summary(log, book.Current, localProgress, remoteProgress).Int("pages", newPagesCount).Msg("Started progress")
 
 	return OutcomeUpdated, nil
 }
 
 // summary is the single info line each book gets per target; local and
-// remote progress on every line makes up-to-date decisions visible
-func summary(log zerolog.Logger, local, remote float64) *zerolog.Event {
-	return log.Info().Float64("local", local).Float64("remote", remote)
+// remote progress on every line makes up-to-date decisions visible, and
+// the source's reading dates show what the writes carry
+func summary(log zerolog.Logger, book source.Book, local, remote float64) *zerolog.Event {
+	return addSourceTimes(log.Info().Float64("local", local).Float64("remote", remote), book)
+}
+
+// addSourceTimes puts the source's reading dates on a log event, day
+// precision like the targets write: the effective start (the started
+// time, falling back to the last progress update) and the finished
+// time, each only when the source knows it
+func addSourceTimes(event *zerolog.Event, book source.Book) *zerolog.Event {
+	if started := sourceStarted(book); !started.IsZero() {
+		event.Str("startedAt", started.Format(time.DateOnly))
+	}
+	if finished := sourceFinished(book); !finished.IsZero() {
+		event.Str("finishedAt", finished.Format(time.DateOnly))
+	}
+	return event
 }
 
 func NewHardcoverTarget(ctx context.Context, dryRun bool) SyncTarget {
