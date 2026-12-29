@@ -132,9 +132,14 @@ func (s *cwaSource) getRecentCandidates() ([]cwaBookListItem, error) {
 
 	candidates := []cwaBookListItem{}
 	for _, item := range result.Items {
-		if item.Progress != nil || item.ReadStatus != cwaStatusUnread {
-			candidates = append(candidates, item)
+		// an accidentally opened book reports a sliver of progress
+		// while its status is still unread - syncing it would push the
+		// accident to the targets, so unread books are out entirely
+		// (the database source filters them the same way)
+		if item.ReadStatus == cwaStatusUnread {
+			continue
 		}
+		candidates = append(candidates, item)
 	}
 	s.log.Debug().
 		Int("total", len(result.Items)).

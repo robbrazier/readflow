@@ -110,7 +110,9 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 			t.Errorf("expected per_page 200 (the limit for a 14 day window), got %q", got)
 		}
 		// sorted by last read: three books the user has been reading
-		// (two of them from the same series), then books they never opened
+		// (two of them from the same series), then books they never
+		// opened, and one they opened by accident (a sliver of
+		// progress, but still unread)
 		writePage(w, []cwaBookListItem{
 			{ID: 12, Title: "Attack on Titan 3", Series: pointer("Attack on Titan"), SeriesID: pointer(5),
 				SeriesIndex: pointer(3.0), ReadStatus: cwaStatusInProgress, Progress: pointer(42.5)},
@@ -118,6 +120,7 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 				SeriesIndex: pointer(2.0), ReadStatus: cwaStatusInProgress, Progress: pointer(50.0)},
 			{ID: 13, Title: "The Hobbit", ReadStatus: cwaStatusFinished},
 			{ID: 20, Title: "Never opened", ReadStatus: cwaStatusUnread},
+			{ID: 21, Title: "Gleanings", ReadStatus: cwaStatusUnread, Progress: pointer(0.1)},
 		}, 1)
 	}))
 	mux.HandleFunc("GET /api/v1/books/{id}", requireSession(func(w http.ResponseWriter, r *http.Request) {
@@ -203,6 +206,13 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 
 	if len(recent) != 3 {
 		t.Fatalf("expected 3 recent reads, got %d", len(recent))
+	}
+	// unread books are out entirely, progress or not: an accidentally
+	// opened book reports a sliver of progress it shouldn't be synced
+	for _, context := range recent {
+		if context.Current.BookName == "Gleanings" || context.Current.BookName == "Never opened" {
+			t.Errorf("expected the unread book %q to be excluded", context.Current.BookName)
+		}
 	}
 
 	current := recent[0].Current
