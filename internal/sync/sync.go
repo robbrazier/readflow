@@ -55,17 +55,20 @@ func (a *syncAction) processTarget(
 			continue
 		}
 		// the target logs the single summary line for this book, and
-		// reports whether it needed updating
-		didUpdate, err := t.UpdateReadStatus(book)
+		// reports the outcome
+		outcome, err := t.UpdateReadStatus(book)
 		if err != nil {
 			failed++
 			log.Error().Err(err).Msg("failed to update reading status")
 			continue
 		}
-		if didUpdate {
+		switch outcome {
+		case target.OutcomeUpdated:
 			updated++
-		} else {
+		case target.OutcomeUpToDate:
 			upToDate++
+		case target.OutcomeSkipped:
+			skipped++
 		}
 	}
 

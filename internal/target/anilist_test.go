@@ -97,12 +97,12 @@ func TestAnilistTargetPausedMovesToReading(t *testing.T) {
 	// paused entry (volume 5, chapter 45), so progress gets pushed and
 	// the entry must move to reading
 	target, fake := anilistTarget(t, pausedMedia(15, 1100))
-	updated, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
-	if !updated {
-		t.Error("expected the paused entry to be updated")
+	if outcome != OutcomeUpdated {
+		t.Errorf("expected the paused entry to be updated, got %v", outcome)
 	}
 	if fake.saved != 1 {
 		t.Fatalf("expected 1 SaveMediaListEntry mutation, got %d", fake.saved)
@@ -116,12 +116,12 @@ func TestAnilistTargetPausedAndFinishedBecomesCompleted(t *testing.T) {
 	// the estimated chapter count matches the media's total, so finishing
 	// wins over moving the paused entry to reading
 	target, fake := anilistTarget(t, pausedMedia(15, 180))
-	updated, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
-	if !updated {
-		t.Error("expected the paused entry to be updated")
+	if outcome != OutcomeUpdated {
+		t.Errorf("expected the paused entry to be updated, got %v", outcome)
 	}
 	if fake.status != "COMPLETED" {
 		t.Errorf("expected the finished book to be COMPLETED, got %q", fake.status)
@@ -135,12 +135,12 @@ func TestAnilistTargetMissingEntryStartsReading(t *testing.T) {
 	media["mediaListEntry"] = nil
 
 	target, fake := anilistTarget(t, media)
-	updated, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
-	if !updated {
-		t.Error("expected the new entry to be updated")
+	if outcome != OutcomeUpdated {
+		t.Errorf("expected the new entry to be updated, got %v", outcome)
 	}
 	if fake.status != "CURRENT" {
 		t.Errorf("expected a new entry to be CURRENT, got %q", fake.status)
@@ -156,12 +156,12 @@ func TestAnilistTargetUpToDatePausedLeftAlone(t *testing.T) {
 	entry["progress"] = 180
 
 	target, fake := anilistTarget(t, media)
-	updated, err := target.UpdateReadStatus(mangaVolume(6, 180))
+	outcome, err := target.UpdateReadStatus(mangaVolume(6, 180))
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
-	if updated {
-		t.Error("expected the up-to-date entry to be skipped")
+	if outcome != OutcomeUpToDate {
+		t.Errorf("expected the up-to-date entry to be skipped, got %v", outcome)
 	}
 	if fake.saved != 0 {
 		t.Errorf("expected no mutation for an up-to-date entry, got %d", fake.saved)

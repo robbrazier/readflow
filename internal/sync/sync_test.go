@@ -31,7 +31,7 @@ type fakeTarget struct {
 }
 
 type fakeOutcome struct {
-	updated bool
+	outcome target.Outcome
 	err     error
 }
 
@@ -41,12 +41,12 @@ func (f *fakeTarget) ShouldProcess(book source.BookContext) bool {
 	// real targets do when an anilist/hardcover id is missing
 	return f.eligible && book.Current.BookName != "Ineligible"
 }
-func (f *fakeTarget) UpdateReadStatus(source.BookContext) (bool, error) {
+func (f *fakeTarget) UpdateReadStatus(source.BookContext) (target.Outcome, error) {
 	f.calls++
 	if f.calls <= len(f.results) {
-		return f.results[f.calls-1].updated, f.results[f.calls-1].err
+		return f.results[f.calls-1].outcome, f.results[f.calls-1].err
 	}
-	return true, nil
+	return target.OutcomeUpdated, nil
 }
 
 func pointer[T any](value T) *T { return &value }
@@ -55,7 +55,7 @@ func TestSyncActionProcessesEligibleBooks(t *testing.T) {
 	reads := []source.BookContext{
 		{Current: source.Book{
 			BookName:        "The Hobbit",
-			HardcoverID:     pointer("the-hobbit"),
+			HardcoverSlug:   pointer("the-hobbit"),
 			ProgressPercent: pointer(100.0),
 		}},
 		{Current: source.Book{
@@ -106,9 +106,9 @@ func TestSyncActionSummary(t *testing.T) {
 		name:     "fake",
 		eligible: true,
 		results: []fakeOutcome{
-			{updated: true},
-			{updated: false},
-			{updated: false, err: errors.New("boom")},
+			{outcome: target.OutcomeUpdated},
+			{outcome: target.OutcomeUpToDate},
+			{outcome: target.OutcomeSkipped, err: errors.New("boom")},
 		},
 	}
 

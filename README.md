@@ -89,8 +89,16 @@ readflow sync --dry-run
 > Currently you are required to set calibre identifiers for the providers in the
 > books you want to sync. Any books missing these will be skipped.
 >
-> e.g. [hardcover:the-hobbit](https://hardcover.app/books/the-hobbit)
-or [anilist:53390](https://anilist.co/manga/53390/Attack-on-Titan/)
+> For Hardcover, `hardcover-id` (the book id) and `hardcover-edition` (the
+> edition id) are preferred, with slug identifiers as a fallback - both the
+> legacy `hardcover` and the `hardcover-slug` that
+> [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated)
+> writes:
+>
+> e.g. [hardcover-edition:67890](https://hardcover.app/books/1/editions/67890),
+> [hardcover-id:12345](https://hardcover.app/books/12345),
+> [hardcover:the-hobbit](https://hardcover.app/books/the-hobbit)
+> or [anilist:53390](https://anilist.co/manga/53390/Attack-on-Titan/)
 
 > [!NOTE]
 > Books that readflow creates on your Hardcover account inherit your

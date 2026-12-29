@@ -72,188 +72,87 @@ type GetAccountPrivacyResponse struct {
 // GetMe returns GetAccountPrivacyResponse.Me, and is useful for accessing the field via an interface.
 func (v *GetAccountPrivacyResponse) GetMe() []GetAccountPrivacyMeUsers { return v.Me }
 
-// GetUserBooksBySlugMeUsers includes the requested fields of the GraphQL type users.
+// GetUserBookByBookIdMeUsers includes the requested fields of the GraphQL type users.
 // The GraphQL type's documentation follows.
 //
 // columns and relationships of "users"
-type GetUserBooksBySlugMeUsers struct {
+type GetUserBookByBookIdMeUsers struct {
 	// An array relationship
-	User_books []GetUserBooksBySlugMeUsersUser_books `json:"user_books"`
+	User_books []GetUserBookByBookIdMeUsersUser_books `json:"user_books"`
 }
 
-// GetUser_books returns GetUserBooksBySlugMeUsers.User_books, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsers) GetUser_books() []GetUserBooksBySlugMeUsersUser_books {
+// GetUser_books returns GetUserBookByBookIdMeUsers.User_books, and is useful for accessing the field via an interface.
+func (v *GetUserBookByBookIdMeUsers) GetUser_books() []GetUserBookByBookIdMeUsersUser_books {
 	return v.User_books
 }
 
-// GetUserBooksBySlugMeUsersUser_books includes the requested fields of the GraphQL type user_books.
+// GetUserBookByBookIdMeUsersUser_books includes the requested fields of the GraphQL type user_books.
 // The GraphQL type's documentation follows.
 //
 // columns and relationships of "user_books"
-type GetUserBooksBySlugMeUsersUser_books struct {
-	Status_id int `json:"status_id"`
-	Book_id   int `json:"book_id"`
-	// An object relationship
-	Book GetUserBooksBySlugMeUsersUser_booksBookBooks `json:"book"`
-	// An object relationship
-	Edition GetUserBooksBySlugMeUsersUser_booksEditionEditions `json:"edition"`
-	// An array relationship
-	User_book_reads []GetUserBooksBySlugMeUsersUser_booksUser_book_reads `json:"user_book_reads"`
+type GetUserBookByBookIdMeUsersUser_books struct {
+	userBookFields `json:"-"`
 }
 
-// GetStatus_id returns GetUserBooksBySlugMeUsersUser_books.Status_id, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_books) GetStatus_id() int { return v.Status_id }
+// GetStatus_id returns GetUserBookByBookIdMeUsersUser_books.Status_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookByBookIdMeUsersUser_books) GetStatus_id() int { return v.userBookFields.Status_id }
 
-// GetBook_id returns GetUserBooksBySlugMeUsersUser_books.Book_id, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_books) GetBook_id() int { return v.Book_id }
+// GetBook_id returns GetUserBookByBookIdMeUsersUser_books.Book_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookByBookIdMeUsersUser_books) GetBook_id() int { return v.userBookFields.Book_id }
 
-// GetBook returns GetUserBooksBySlugMeUsersUser_books.Book, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_books) GetBook() GetUserBooksBySlugMeUsersUser_booksBookBooks {
-	return v.Book
+// GetBook returns GetUserBookByBookIdMeUsersUser_books.Book, and is useful for accessing the field via an interface.
+func (v *GetUserBookByBookIdMeUsersUser_books) GetBook() userBookFieldsBookBooks {
+	return v.userBookFields.Book
 }
 
-// GetEdition returns GetUserBooksBySlugMeUsersUser_books.Edition, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_books) GetEdition() GetUserBooksBySlugMeUsersUser_booksEditionEditions {
-	return v.Edition
+// GetEdition returns GetUserBookByBookIdMeUsersUser_books.Edition, and is useful for accessing the field via an interface.
+func (v *GetUserBookByBookIdMeUsersUser_books) GetEdition() userBookFieldsEditionEditions {
+	return v.userBookFields.Edition
 }
 
-// GetUser_book_reads returns GetUserBooksBySlugMeUsersUser_books.User_book_reads, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_books) GetUser_book_reads() []GetUserBooksBySlugMeUsersUser_booksUser_book_reads {
-	return v.User_book_reads
+// GetUser_book_reads returns GetUserBookByBookIdMeUsersUser_books.User_book_reads, and is useful for accessing the field via an interface.
+func (v *GetUserBookByBookIdMeUsersUser_books) GetUser_book_reads() []userBookFieldsUser_book_reads {
+	return v.userBookFields.User_book_reads
 }
 
-// GetUserBooksBySlugMeUsersUser_booksBookBooks includes the requested fields of the GraphQL type books.
-// The GraphQL type's documentation follows.
-//
-// columns and relationships of "books"
-type GetUserBooksBySlugMeUsersUser_booksBookBooks struct {
-	Slug  string `json:"slug"`
-	Title string `json:"title"`
-}
-
-// GetSlug returns GetUserBooksBySlugMeUsersUser_booksBookBooks.Slug, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksBookBooks) GetSlug() string { return v.Slug }
-
-// GetTitle returns GetUserBooksBySlugMeUsersUser_booksBookBooks.Title, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksBookBooks) GetTitle() string { return v.Title }
-
-// GetUserBooksBySlugMeUsersUser_booksEditionEditions includes the requested fields of the GraphQL type editions.
-// The GraphQL type's documentation follows.
-//
-// columns and relationships of "editions"
-type GetUserBooksBySlugMeUsersUser_booksEditionEditions struct {
-	Id    int `json:"id"`
-	Pages int `json:"pages"`
-}
-
-// GetId returns GetUserBooksBySlugMeUsersUser_booksEditionEditions.Id, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksEditionEditions) GetId() int { return v.Id }
-
-// GetPages returns GetUserBooksBySlugMeUsersUser_booksEditionEditions.Pages, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksEditionEditions) GetPages() int { return v.Pages }
-
-// GetUserBooksBySlugMeUsersUser_booksUser_book_reads includes the requested fields of the GraphQL type user_book_reads.
-// The GraphQL type's documentation follows.
-//
-// columns and relationships of "user_book_reads"
-type GetUserBooksBySlugMeUsersUser_booksUser_book_reads struct {
-	Id             int       `json:"id"`
-	Progress       float32   `json:"progress"`
-	Progress_pages int       `json:"progress_pages"`
-	Started_at     time.Time `json:"-"`
-	Finished_at    time.Time `json:"-"`
-	// An object relationship
-	Edition GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions `json:"edition"`
-}
-
-// GetId returns GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Id, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) GetId() int { return v.Id }
-
-// GetProgress returns GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Progress, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) GetProgress() float32 { return v.Progress }
-
-// GetProgress_pages returns GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Progress_pages, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) GetProgress_pages() int {
-	return v.Progress_pages
-}
-
-// GetStarted_at returns GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Started_at, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) GetStarted_at() time.Time {
-	return v.Started_at
-}
-
-// GetFinished_at returns GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Finished_at, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) GetFinished_at() time.Time {
-	return v.Finished_at
-}
-
-// GetEdition returns GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Edition, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) GetEdition() GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions {
-	return v.Edition
-}
-
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) UnmarshalJSON(b []byte) error {
+func (v *GetUserBookByBookIdMeUsersUser_books) UnmarshalJSON(b []byte) error {
 
 	if string(b) == "null" {
 		return nil
 	}
 
 	var firstPass struct {
-		*GetUserBooksBySlugMeUsersUser_booksUser_book_reads
-		Started_at  json.RawMessage `json:"started_at"`
-		Finished_at json.RawMessage `json:"finished_at"`
+		*GetUserBookByBookIdMeUsersUser_books
 		graphql.NoUnmarshalJSON
 	}
-	firstPass.GetUserBooksBySlugMeUsersUser_booksUser_book_reads = v
+	firstPass.GetUserBookByBookIdMeUsersUser_books = v
 
 	err := json.Unmarshal(b, &firstPass)
 	if err != nil {
 		return err
 	}
 
-	{
-		dst := &v.Started_at
-		src := firstPass.Started_at
-		if len(src) != 0 && string(src) != "null" {
-			err = hardcover.UnmarshalHardcoverDate(
-				src, dst)
-			if err != nil {
-				return fmt.Errorf(
-					"unable to unmarshal GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Started_at: %w", err)
-			}
-		}
-	}
-
-	{
-		dst := &v.Finished_at
-		src := firstPass.Finished_at
-		if len(src) != 0 && string(src) != "null" {
-			err = hardcover.UnmarshalHardcoverDate(
-				src, dst)
-			if err != nil {
-				return fmt.Errorf(
-					"unable to unmarshal GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Finished_at: %w", err)
-			}
-		}
+	err = json.Unmarshal(
+		b, &v.userBookFields)
+	if err != nil {
+		return err
 	}
 	return nil
 }
 
-type __premarshalGetUserBooksBySlugMeUsersUser_booksUser_book_reads struct {
-	Id int `json:"id"`
+type __premarshalGetUserBookByBookIdMeUsersUser_books struct {
+	Status_id int `json:"status_id"`
 
-	Progress float32 `json:"progress"`
+	Book_id int `json:"book_id"`
 
-	Progress_pages int `json:"progress_pages"`
+	Book userBookFieldsBookBooks `json:"book"`
 
-	Started_at json.RawMessage `json:"started_at"`
+	Edition userBookFieldsEditionEditions `json:"edition"`
 
-	Finished_at json.RawMessage `json:"finished_at"`
-
-	Edition GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions `json:"edition"`
+	User_book_reads []userBookFieldsUser_book_reads `json:"user_book_reads"`
 }
 
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) MarshalJSON() ([]byte, error) {
+func (v *GetUserBookByBookIdMeUsersUser_books) MarshalJSON() ([]byte, error) {
 	premarshaled, err := v.__premarshalJSON()
 	if err != nil {
 		return nil, err
@@ -261,65 +160,355 @@ func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) MarshalJSON() ([]by
 	return json.Marshal(premarshaled)
 }
 
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_reads) __premarshalJSON() (*__premarshalGetUserBooksBySlugMeUsersUser_booksUser_book_reads, error) {
-	var retval __premarshalGetUserBooksBySlugMeUsersUser_booksUser_book_reads
+func (v *GetUserBookByBookIdMeUsersUser_books) __premarshalJSON() (*__premarshalGetUserBookByBookIdMeUsersUser_books, error) {
+	var retval __premarshalGetUserBookByBookIdMeUsersUser_books
 
-	retval.Id = v.Id
-	retval.Progress = v.Progress
-	retval.Progress_pages = v.Progress_pages
-	{
-
-		dst := &retval.Started_at
-		src := v.Started_at
-		var err error
-		*dst, err = hardcover.MarshalHardcoverDate(
-			&src)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"unable to marshal GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Started_at: %w", err)
-		}
-	}
-	{
-
-		dst := &retval.Finished_at
-		src := v.Finished_at
-		var err error
-		*dst, err = hardcover.MarshalHardcoverDate(
-			&src)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"unable to marshal GetUserBooksBySlugMeUsersUser_booksUser_book_reads.Finished_at: %w", err)
-		}
-	}
-	retval.Edition = v.Edition
+	retval.Status_id = v.userBookFields.Status_id
+	retval.Book_id = v.userBookFields.Book_id
+	retval.Book = v.userBookFields.Book
+	retval.Edition = v.userBookFields.Edition
+	retval.User_book_reads = v.userBookFields.User_book_reads
 	return &retval, nil
 }
 
-// GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions includes the requested fields of the GraphQL type editions.
+// GetUserBookByBookIdResponse is returned by GetUserBookByBookId on success.
+type GetUserBookByBookIdResponse struct {
+	// execute function "me" which returns "users"
+	Me []GetUserBookByBookIdMeUsers `json:"me"`
+}
+
+// GetMe returns GetUserBookByBookIdResponse.Me, and is useful for accessing the field via an interface.
+func (v *GetUserBookByBookIdResponse) GetMe() []GetUserBookByBookIdMeUsers { return v.Me }
+
+// GetUserBookByEditionAndBookIdMeUsers includes the requested fields of the GraphQL type users.
 // The GraphQL type's documentation follows.
 //
-// columns and relationships of "editions"
-type GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions struct {
-	Id    int `json:"id"`
-	Pages int `json:"pages"`
+// columns and relationships of "users"
+type GetUserBookByEditionAndBookIdMeUsers struct {
+	// An array relationship
+	User_books []GetUserBookByEditionAndBookIdMeUsersUser_books `json:"user_books"`
 }
 
-// GetId returns GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions.Id, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions) GetId() int { return v.Id }
-
-// GetPages returns GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions.Pages, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugMeUsersUser_booksUser_book_readsEditionEditions) GetPages() int {
-	return v.Pages
+// GetUser_books returns GetUserBookByEditionAndBookIdMeUsers.User_books, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionAndBookIdMeUsers) GetUser_books() []GetUserBookByEditionAndBookIdMeUsersUser_books {
+	return v.User_books
 }
 
-// GetUserBooksBySlugResponse is returned by GetUserBooksBySlug on success.
-type GetUserBooksBySlugResponse struct {
+// GetUserBookByEditionAndBookIdMeUsersUser_books includes the requested fields of the GraphQL type user_books.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "user_books"
+type GetUserBookByEditionAndBookIdMeUsersUser_books struct {
+	userBookFields `json:"-"`
+}
+
+// GetStatus_id returns GetUserBookByEditionAndBookIdMeUsersUser_books.Status_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) GetStatus_id() int {
+	return v.userBookFields.Status_id
+}
+
+// GetBook_id returns GetUserBookByEditionAndBookIdMeUsersUser_books.Book_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) GetBook_id() int {
+	return v.userBookFields.Book_id
+}
+
+// GetBook returns GetUserBookByEditionAndBookIdMeUsersUser_books.Book, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) GetBook() userBookFieldsBookBooks {
+	return v.userBookFields.Book
+}
+
+// GetEdition returns GetUserBookByEditionAndBookIdMeUsersUser_books.Edition, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) GetEdition() userBookFieldsEditionEditions {
+	return v.userBookFields.Edition
+}
+
+// GetUser_book_reads returns GetUserBookByEditionAndBookIdMeUsersUser_books.User_book_reads, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) GetUser_book_reads() []userBookFieldsUser_book_reads {
+	return v.userBookFields.User_book_reads
+}
+
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*GetUserBookByEditionAndBookIdMeUsersUser_books
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.GetUserBookByEditionAndBookIdMeUsersUser_books = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.userBookFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalGetUserBookByEditionAndBookIdMeUsersUser_books struct {
+	Status_id int `json:"status_id"`
+
+	Book_id int `json:"book_id"`
+
+	Book userBookFieldsBookBooks `json:"book"`
+
+	Edition userBookFieldsEditionEditions `json:"edition"`
+
+	User_book_reads []userBookFieldsUser_book_reads `json:"user_book_reads"`
+}
+
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *GetUserBookByEditionAndBookIdMeUsersUser_books) __premarshalJSON() (*__premarshalGetUserBookByEditionAndBookIdMeUsersUser_books, error) {
+	var retval __premarshalGetUserBookByEditionAndBookIdMeUsersUser_books
+
+	retval.Status_id = v.userBookFields.Status_id
+	retval.Book_id = v.userBookFields.Book_id
+	retval.Book = v.userBookFields.Book
+	retval.Edition = v.userBookFields.Edition
+	retval.User_book_reads = v.userBookFields.User_book_reads
+	return &retval, nil
+}
+
+// GetUserBookByEditionAndBookIdResponse is returned by GetUserBookByEditionAndBookId on success.
+type GetUserBookByEditionAndBookIdResponse struct {
 	// execute function "me" which returns "users"
-	Me []GetUserBooksBySlugMeUsers `json:"me"`
+	Me []GetUserBookByEditionAndBookIdMeUsers `json:"me"`
 }
 
-// GetMe returns GetUserBooksBySlugResponse.Me, and is useful for accessing the field via an interface.
-func (v *GetUserBooksBySlugResponse) GetMe() []GetUserBooksBySlugMeUsers { return v.Me }
+// GetMe returns GetUserBookByEditionAndBookIdResponse.Me, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionAndBookIdResponse) GetMe() []GetUserBookByEditionAndBookIdMeUsers {
+	return v.Me
+}
+
+// GetUserBookByEditionMeUsers includes the requested fields of the GraphQL type users.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "users"
+type GetUserBookByEditionMeUsers struct {
+	// An array relationship
+	User_books []GetUserBookByEditionMeUsersUser_books `json:"user_books"`
+}
+
+// GetUser_books returns GetUserBookByEditionMeUsers.User_books, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionMeUsers) GetUser_books() []GetUserBookByEditionMeUsersUser_books {
+	return v.User_books
+}
+
+// GetUserBookByEditionMeUsersUser_books includes the requested fields of the GraphQL type user_books.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "user_books"
+type GetUserBookByEditionMeUsersUser_books struct {
+	userBookFields `json:"-"`
+}
+
+// GetStatus_id returns GetUserBookByEditionMeUsersUser_books.Status_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionMeUsersUser_books) GetStatus_id() int { return v.userBookFields.Status_id }
+
+// GetBook_id returns GetUserBookByEditionMeUsersUser_books.Book_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionMeUsersUser_books) GetBook_id() int { return v.userBookFields.Book_id }
+
+// GetBook returns GetUserBookByEditionMeUsersUser_books.Book, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionMeUsersUser_books) GetBook() userBookFieldsBookBooks {
+	return v.userBookFields.Book
+}
+
+// GetEdition returns GetUserBookByEditionMeUsersUser_books.Edition, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionMeUsersUser_books) GetEdition() userBookFieldsEditionEditions {
+	return v.userBookFields.Edition
+}
+
+// GetUser_book_reads returns GetUserBookByEditionMeUsersUser_books.User_book_reads, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionMeUsersUser_books) GetUser_book_reads() []userBookFieldsUser_book_reads {
+	return v.userBookFields.User_book_reads
+}
+
+func (v *GetUserBookByEditionMeUsersUser_books) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*GetUserBookByEditionMeUsersUser_books
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.GetUserBookByEditionMeUsersUser_books = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.userBookFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalGetUserBookByEditionMeUsersUser_books struct {
+	Status_id int `json:"status_id"`
+
+	Book_id int `json:"book_id"`
+
+	Book userBookFieldsBookBooks `json:"book"`
+
+	Edition userBookFieldsEditionEditions `json:"edition"`
+
+	User_book_reads []userBookFieldsUser_book_reads `json:"user_book_reads"`
+}
+
+func (v *GetUserBookByEditionMeUsersUser_books) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *GetUserBookByEditionMeUsersUser_books) __premarshalJSON() (*__premarshalGetUserBookByEditionMeUsersUser_books, error) {
+	var retval __premarshalGetUserBookByEditionMeUsersUser_books
+
+	retval.Status_id = v.userBookFields.Status_id
+	retval.Book_id = v.userBookFields.Book_id
+	retval.Book = v.userBookFields.Book
+	retval.Edition = v.userBookFields.Edition
+	retval.User_book_reads = v.userBookFields.User_book_reads
+	return &retval, nil
+}
+
+// GetUserBookByEditionResponse is returned by GetUserBookByEdition on success.
+type GetUserBookByEditionResponse struct {
+	// execute function "me" which returns "users"
+	Me []GetUserBookByEditionMeUsers `json:"me"`
+}
+
+// GetMe returns GetUserBookByEditionResponse.Me, and is useful for accessing the field via an interface.
+func (v *GetUserBookByEditionResponse) GetMe() []GetUserBookByEditionMeUsers { return v.Me }
+
+// GetUserBookBySlugMeUsers includes the requested fields of the GraphQL type users.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "users"
+type GetUserBookBySlugMeUsers struct {
+	// An array relationship
+	User_books []GetUserBookBySlugMeUsersUser_books `json:"user_books"`
+}
+
+// GetUser_books returns GetUserBookBySlugMeUsers.User_books, and is useful for accessing the field via an interface.
+func (v *GetUserBookBySlugMeUsers) GetUser_books() []GetUserBookBySlugMeUsersUser_books {
+	return v.User_books
+}
+
+// GetUserBookBySlugMeUsersUser_books includes the requested fields of the GraphQL type user_books.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "user_books"
+type GetUserBookBySlugMeUsersUser_books struct {
+	userBookFields `json:"-"`
+}
+
+// GetStatus_id returns GetUserBookBySlugMeUsersUser_books.Status_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookBySlugMeUsersUser_books) GetStatus_id() int { return v.userBookFields.Status_id }
+
+// GetBook_id returns GetUserBookBySlugMeUsersUser_books.Book_id, and is useful for accessing the field via an interface.
+func (v *GetUserBookBySlugMeUsersUser_books) GetBook_id() int { return v.userBookFields.Book_id }
+
+// GetBook returns GetUserBookBySlugMeUsersUser_books.Book, and is useful for accessing the field via an interface.
+func (v *GetUserBookBySlugMeUsersUser_books) GetBook() userBookFieldsBookBooks {
+	return v.userBookFields.Book
+}
+
+// GetEdition returns GetUserBookBySlugMeUsersUser_books.Edition, and is useful for accessing the field via an interface.
+func (v *GetUserBookBySlugMeUsersUser_books) GetEdition() userBookFieldsEditionEditions {
+	return v.userBookFields.Edition
+}
+
+// GetUser_book_reads returns GetUserBookBySlugMeUsersUser_books.User_book_reads, and is useful for accessing the field via an interface.
+func (v *GetUserBookBySlugMeUsersUser_books) GetUser_book_reads() []userBookFieldsUser_book_reads {
+	return v.userBookFields.User_book_reads
+}
+
+func (v *GetUserBookBySlugMeUsersUser_books) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*GetUserBookBySlugMeUsersUser_books
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.GetUserBookBySlugMeUsersUser_books = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.userBookFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalGetUserBookBySlugMeUsersUser_books struct {
+	Status_id int `json:"status_id"`
+
+	Book_id int `json:"book_id"`
+
+	Book userBookFieldsBookBooks `json:"book"`
+
+	Edition userBookFieldsEditionEditions `json:"edition"`
+
+	User_book_reads []userBookFieldsUser_book_reads `json:"user_book_reads"`
+}
+
+func (v *GetUserBookBySlugMeUsersUser_books) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *GetUserBookBySlugMeUsersUser_books) __premarshalJSON() (*__premarshalGetUserBookBySlugMeUsersUser_books, error) {
+	var retval __premarshalGetUserBookBySlugMeUsersUser_books
+
+	retval.Status_id = v.userBookFields.Status_id
+	retval.Book_id = v.userBookFields.Book_id
+	retval.Book = v.userBookFields.Book
+	retval.Edition = v.userBookFields.Edition
+	retval.User_book_reads = v.userBookFields.User_book_reads
+	return &retval, nil
+}
+
+// GetUserBookBySlugResponse is returned by GetUserBookBySlug on success.
+type GetUserBookBySlugResponse struct {
+	// execute function "me" which returns "users"
+	Me []GetUserBookBySlugMeUsers `json:"me"`
+}
+
+// GetMe returns GetUserBookBySlugResponse.Me, and is useful for accessing the field via an interface.
+func (v *GetUserBookBySlugResponse) GetMe() []GetUserBookBySlugMeUsers { return v.Me }
 
 // StartBookProgressInsert_user_book_readUserBookReadIdType includes the requested fields of the GraphQL type UserBookReadIdType.
 type StartBookProgressInsert_user_book_readUserBookReadIdType struct {
@@ -498,13 +687,41 @@ func (v *__FinishBookProgressInput) __premarshalJSON() (*__premarshal__FinishBoo
 	return &retval, nil
 }
 
-// __GetUserBooksBySlugInput is used internally by genqlient
-type __GetUserBooksBySlugInput struct {
+// __GetUserBookByBookIdInput is used internally by genqlient
+type __GetUserBookByBookIdInput struct {
+	BookId int `json:"bookId"`
+}
+
+// GetBookId returns __GetUserBookByBookIdInput.BookId, and is useful for accessing the field via an interface.
+func (v *__GetUserBookByBookIdInput) GetBookId() int { return v.BookId }
+
+// __GetUserBookByEditionAndBookIdInput is used internally by genqlient
+type __GetUserBookByEditionAndBookIdInput struct {
+	Edition int `json:"edition"`
+	BookId  int `json:"bookId"`
+}
+
+// GetEdition returns __GetUserBookByEditionAndBookIdInput.Edition, and is useful for accessing the field via an interface.
+func (v *__GetUserBookByEditionAndBookIdInput) GetEdition() int { return v.Edition }
+
+// GetBookId returns __GetUserBookByEditionAndBookIdInput.BookId, and is useful for accessing the field via an interface.
+func (v *__GetUserBookByEditionAndBookIdInput) GetBookId() int { return v.BookId }
+
+// __GetUserBookByEditionInput is used internally by genqlient
+type __GetUserBookByEditionInput struct {
+	Edition int `json:"edition"`
+}
+
+// GetEdition returns __GetUserBookByEditionInput.Edition, and is useful for accessing the field via an interface.
+func (v *__GetUserBookByEditionInput) GetEdition() int { return v.Edition }
+
+// __GetUserBookBySlugInput is used internally by genqlient
+type __GetUserBookBySlugInput struct {
 	Slug string `json:"slug"`
 }
 
-// GetSlug returns __GetUserBooksBySlugInput.Slug, and is useful for accessing the field via an interface.
-func (v *__GetUserBooksBySlugInput) GetSlug() string { return v.Slug }
+// GetSlug returns __GetUserBookBySlugInput.Slug, and is useful for accessing the field via an interface.
+func (v *__GetUserBookBySlugInput) GetSlug() string { return v.Slug }
 
 // __StartBookProgressInput is used internally by genqlient
 type __StartBookProgressInput struct {
@@ -690,6 +907,224 @@ func (v *__UpdateBookProgressInput) __premarshalJSON() (*__premarshal__UpdateBoo
 	return &retval, nil
 }
 
+// userBookFields includes the GraphQL fields of user_books requested by the fragment userBookFields.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "user_books"
+type userBookFields struct {
+	Status_id int `json:"status_id"`
+	Book_id   int `json:"book_id"`
+	// An object relationship
+	Book userBookFieldsBookBooks `json:"book"`
+	// An object relationship
+	Edition userBookFieldsEditionEditions `json:"edition"`
+	// An array relationship
+	User_book_reads []userBookFieldsUser_book_reads `json:"user_book_reads"`
+}
+
+// GetStatus_id returns userBookFields.Status_id, and is useful for accessing the field via an interface.
+func (v *userBookFields) GetStatus_id() int { return v.Status_id }
+
+// GetBook_id returns userBookFields.Book_id, and is useful for accessing the field via an interface.
+func (v *userBookFields) GetBook_id() int { return v.Book_id }
+
+// GetBook returns userBookFields.Book, and is useful for accessing the field via an interface.
+func (v *userBookFields) GetBook() userBookFieldsBookBooks { return v.Book }
+
+// GetEdition returns userBookFields.Edition, and is useful for accessing the field via an interface.
+func (v *userBookFields) GetEdition() userBookFieldsEditionEditions { return v.Edition }
+
+// GetUser_book_reads returns userBookFields.User_book_reads, and is useful for accessing the field via an interface.
+func (v *userBookFields) GetUser_book_reads() []userBookFieldsUser_book_reads {
+	return v.User_book_reads
+}
+
+// userBookFieldsBookBooks includes the requested fields of the GraphQL type books.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "books"
+type userBookFieldsBookBooks struct {
+	Id    int    `json:"id"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+}
+
+// GetId returns userBookFieldsBookBooks.Id, and is useful for accessing the field via an interface.
+func (v *userBookFieldsBookBooks) GetId() int { return v.Id }
+
+// GetSlug returns userBookFieldsBookBooks.Slug, and is useful for accessing the field via an interface.
+func (v *userBookFieldsBookBooks) GetSlug() string { return v.Slug }
+
+// GetTitle returns userBookFieldsBookBooks.Title, and is useful for accessing the field via an interface.
+func (v *userBookFieldsBookBooks) GetTitle() string { return v.Title }
+
+// userBookFieldsEditionEditions includes the requested fields of the GraphQL type editions.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "editions"
+type userBookFieldsEditionEditions struct {
+	Id    int `json:"id"`
+	Pages int `json:"pages"`
+}
+
+// GetId returns userBookFieldsEditionEditions.Id, and is useful for accessing the field via an interface.
+func (v *userBookFieldsEditionEditions) GetId() int { return v.Id }
+
+// GetPages returns userBookFieldsEditionEditions.Pages, and is useful for accessing the field via an interface.
+func (v *userBookFieldsEditionEditions) GetPages() int { return v.Pages }
+
+// userBookFieldsUser_book_reads includes the requested fields of the GraphQL type user_book_reads.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "user_book_reads"
+type userBookFieldsUser_book_reads struct {
+	Id             int       `json:"id"`
+	Progress       float32   `json:"progress"`
+	Progress_pages int       `json:"progress_pages"`
+	Started_at     time.Time `json:"-"`
+	Finished_at    time.Time `json:"-"`
+	// An object relationship
+	Edition userBookFieldsUser_book_readsEditionEditions `json:"edition"`
+}
+
+// GetId returns userBookFieldsUser_book_reads.Id, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_reads) GetId() int { return v.Id }
+
+// GetProgress returns userBookFieldsUser_book_reads.Progress, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_reads) GetProgress() float32 { return v.Progress }
+
+// GetProgress_pages returns userBookFieldsUser_book_reads.Progress_pages, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_reads) GetProgress_pages() int { return v.Progress_pages }
+
+// GetStarted_at returns userBookFieldsUser_book_reads.Started_at, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_reads) GetStarted_at() time.Time { return v.Started_at }
+
+// GetFinished_at returns userBookFieldsUser_book_reads.Finished_at, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_reads) GetFinished_at() time.Time { return v.Finished_at }
+
+// GetEdition returns userBookFieldsUser_book_reads.Edition, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_reads) GetEdition() userBookFieldsUser_book_readsEditionEditions {
+	return v.Edition
+}
+
+func (v *userBookFieldsUser_book_reads) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*userBookFieldsUser_book_reads
+		Started_at  json.RawMessage `json:"started_at"`
+		Finished_at json.RawMessage `json:"finished_at"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.userBookFieldsUser_book_reads = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.Started_at
+		src := firstPass.Started_at
+		if len(src) != 0 && string(src) != "null" {
+			err = hardcover.UnmarshalHardcoverDate(
+				src, dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal userBookFieldsUser_book_reads.Started_at: %w", err)
+			}
+		}
+	}
+
+	{
+		dst := &v.Finished_at
+		src := firstPass.Finished_at
+		if len(src) != 0 && string(src) != "null" {
+			err = hardcover.UnmarshalHardcoverDate(
+				src, dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal userBookFieldsUser_book_reads.Finished_at: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshaluserBookFieldsUser_book_reads struct {
+	Id int `json:"id"`
+
+	Progress float32 `json:"progress"`
+
+	Progress_pages int `json:"progress_pages"`
+
+	Started_at json.RawMessage `json:"started_at"`
+
+	Finished_at json.RawMessage `json:"finished_at"`
+
+	Edition userBookFieldsUser_book_readsEditionEditions `json:"edition"`
+}
+
+func (v *userBookFieldsUser_book_reads) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *userBookFieldsUser_book_reads) __premarshalJSON() (*__premarshaluserBookFieldsUser_book_reads, error) {
+	var retval __premarshaluserBookFieldsUser_book_reads
+
+	retval.Id = v.Id
+	retval.Progress = v.Progress
+	retval.Progress_pages = v.Progress_pages
+	{
+
+		dst := &retval.Started_at
+		src := v.Started_at
+		var err error
+		*dst, err = hardcover.MarshalHardcoverDate(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal userBookFieldsUser_book_reads.Started_at: %w", err)
+		}
+	}
+	{
+
+		dst := &retval.Finished_at
+		src := v.Finished_at
+		var err error
+		*dst, err = hardcover.MarshalHardcoverDate(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal userBookFieldsUser_book_reads.Finished_at: %w", err)
+		}
+	}
+	retval.Edition = v.Edition
+	return &retval, nil
+}
+
+// userBookFieldsUser_book_readsEditionEditions includes the requested fields of the GraphQL type editions.
+// The GraphQL type's documentation follows.
+//
+// columns and relationships of "editions"
+type userBookFieldsUser_book_readsEditionEditions struct {
+	Id    int `json:"id"`
+	Pages int `json:"pages"`
+}
+
+// GetId returns userBookFieldsUser_book_readsEditionEditions.Id, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_readsEditionEditions) GetId() int { return v.Id }
+
+// GetPages returns userBookFieldsUser_book_readsEditionEditions.Pages, and is useful for accessing the field via an interface.
+func (v *userBookFieldsUser_book_readsEditionEditions) GetPages() int { return v.Pages }
+
 // The mutation executed by ChangeBookStatus.
 const ChangeBookStatus_Operation = `
 mutation ChangeBookStatus ($bookId: Int!, $status: Int, $privacySettingId: Int!) {
@@ -800,51 +1235,237 @@ func GetAccountPrivacy(
 	return data_, err_
 }
 
-// The query executed by GetUserBooksBySlug.
-const GetUserBooksBySlug_Operation = `
-query GetUserBooksBySlug ($slug: String) {
+// The query executed by GetUserBookByBookId.
+const GetUserBookByBookId_Operation = `
+query GetUserBookByBookId ($bookId: Int!) {
 	me {
-		user_books(where: {book:{slug:{_eq:$slug}}}) {
-			status_id
-			book_id
-			book {
-				slug
-				title
-			}
-			edition {
-				id
-				pages
-			}
-			user_book_reads(order_by: {started_at:desc}, limit: 1) {
-				id
-				progress
-				progress_pages
-				started_at
-				finished_at
-				edition {
-					id
-					pages
-				}
-			}
+		user_books(where: {book:{id:{_eq:$bookId}}}) {
+			... userBookFields
+		}
+	}
+}
+fragment userBookFields on user_books {
+	status_id
+	book_id
+	book {
+		id
+		slug
+		title
+	}
+	edition {
+		id
+		pages
+	}
+	user_book_reads(order_by: {started_at:desc}, limit: 1) {
+		id
+		progress
+		progress_pages
+		started_at
+		finished_at
+		edition {
+			id
+			pages
 		}
 	}
 }
 `
 
-func GetUserBooksBySlug(
+func GetUserBookByBookId(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	bookId int,
+) (data_ *GetUserBookByBookIdResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetUserBookByBookId",
+		Query:  GetUserBookByBookId_Operation,
+		Variables: &__GetUserBookByBookIdInput{
+			BookId: bookId,
+		},
+	}
+
+	data_ = &GetUserBookByBookIdResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetUserBookByEdition.
+const GetUserBookByEdition_Operation = `
+query GetUserBookByEdition ($edition: Int!) {
+	me {
+		user_books(where: {edition_id:{_eq:$edition}}) {
+			... userBookFields
+		}
+	}
+}
+fragment userBookFields on user_books {
+	status_id
+	book_id
+	book {
+		id
+		slug
+		title
+	}
+	edition {
+		id
+		pages
+	}
+	user_book_reads(order_by: {started_at:desc}, limit: 1) {
+		id
+		progress
+		progress_pages
+		started_at
+		finished_at
+		edition {
+			id
+			pages
+		}
+	}
+}
+`
+
+func GetUserBookByEdition(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	edition int,
+) (data_ *GetUserBookByEditionResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetUserBookByEdition",
+		Query:  GetUserBookByEdition_Operation,
+		Variables: &__GetUserBookByEditionInput{
+			Edition: edition,
+		},
+	}
+
+	data_ = &GetUserBookByEditionResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetUserBookByEditionAndBookId.
+const GetUserBookByEditionAndBookId_Operation = `
+query GetUserBookByEditionAndBookId ($edition: Int!, $bookId: Int!) {
+	me {
+		user_books(where: {_or:[{edition_id:{_eq:$edition}},{book:{id:{_eq:$bookId}}}]}) {
+			... userBookFields
+		}
+	}
+}
+fragment userBookFields on user_books {
+	status_id
+	book_id
+	book {
+		id
+		slug
+		title
+	}
+	edition {
+		id
+		pages
+	}
+	user_book_reads(order_by: {started_at:desc}, limit: 1) {
+		id
+		progress
+		progress_pages
+		started_at
+		finished_at
+		edition {
+			id
+			pages
+		}
+	}
+}
+`
+
+func GetUserBookByEditionAndBookId(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	edition int,
+	bookId int,
+) (data_ *GetUserBookByEditionAndBookIdResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetUserBookByEditionAndBookId",
+		Query:  GetUserBookByEditionAndBookId_Operation,
+		Variables: &__GetUserBookByEditionAndBookIdInput{
+			Edition: edition,
+			BookId:  bookId,
+		},
+	}
+
+	data_ = &GetUserBookByEditionAndBookIdResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetUserBookBySlug.
+const GetUserBookBySlug_Operation = `
+query GetUserBookBySlug ($slug: String!) {
+	me {
+		user_books(where: {book:{slug:{_eq:$slug}}}) {
+			... userBookFields
+		}
+	}
+}
+fragment userBookFields on user_books {
+	status_id
+	book_id
+	book {
+		id
+		slug
+		title
+	}
+	edition {
+		id
+		pages
+	}
+	user_book_reads(order_by: {started_at:desc}, limit: 1) {
+		id
+		progress
+		progress_pages
+		started_at
+		finished_at
+		edition {
+			id
+			pages
+		}
+	}
+}
+`
+
+func GetUserBookBySlug(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	slug string,
-) (data_ *GetUserBooksBySlugResponse, err_ error) {
+) (data_ *GetUserBookBySlugResponse, err_ error) {
 	req_ := &graphql.Request{
-		OpName: "GetUserBooksBySlug",
-		Query:  GetUserBooksBySlug_Operation,
-		Variables: &__GetUserBooksBySlugInput{
+		OpName: "GetUserBookBySlug",
+		Query:  GetUserBookBySlug_Operation,
+		Variables: &__GetUserBookBySlugInput{
 			Slug: slug,
 		},
 	}
 
-	data_ = &GetUserBooksBySlugResponse{}
+	data_ = &GetUserBookBySlugResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

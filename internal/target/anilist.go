@@ -109,17 +109,17 @@ func (t *AnilistTarget) getEstimatedNewChapterCount(book source.BookContext, max
 // UpdateReadStatus brings Anilist in line with the local progress. It
 // returns whether the book needed updating (true also for the mutation
 // dry-run would have sent), and any error encountered.
-func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (bool, error) {
+func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (Outcome, error) {
 	anilistId, err := strconv.Atoi(*book.Current.AnilistID)
 	if err != nil {
 		t.log.Error().Str("id", *book.Current.AnilistID).Msg("Invalid anilist id")
-		return false, err
+		return OutcomeUpdated, err
 	}
 	ctx := t.ctx
 	client := t.getClient()
 	current, err := anilist.GetUserMediaById(ctx, client, anilistId)
 	if err != nil {
-		return false, err
+		return OutcomeUpdated, err
 	}
 
 	bookName := book.Current.BookName
@@ -142,7 +142,7 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (bool, error) 
 			Int("remoteVolume", remoteVolumes).
 			Int("remoteChapter", remoteChapters).
 			Msg("Up to date")
-		return false, nil
+		return OutcomeUpToDate, nil
 	}
 	// pushing progress means the book is being read again: paused, dropped
 	// and planning entries (and entries not on the list at all) move back
@@ -164,13 +164,13 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (bool, error) 
 			Int("volume", localVolumes).
 			Int("chapter", estimatedChapter).
 			Msg("Would update progress")
-		return true, nil
+		return OutcomeUpdated, nil
 	}
 
 	_, err = anilist.UpdateProgress(ctx, client, anilistId, estimatedChapter, localVolumes, status)
 	if err != nil {
 		log.Error().Err(err).Msg("error updating progress")
-		return true, err
+		return OutcomeUpdated, err
 	}
 
 	log.Info().
@@ -180,7 +180,7 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (bool, error) 
 		Int("chapter", estimatedChapter).
 		Msg("Updated progress")
 
-	return true, nil
+	return OutcomeUpdated, nil
 }
 
 func NewAnilistTarget(ctx context.Context, dryRun bool) SyncTarget {

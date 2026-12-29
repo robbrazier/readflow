@@ -136,7 +136,8 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 				Identifiers: []cwaIdentifier{
 					{Type: "isbn", Val: "978-0316396946"},
 					{Type: "anilist", Val: "53390"},
-					{Type: "hardcover", Val: "attack-on-titan-3"},
+					{Type: "hardcover-id", Val: "123456"},
+					{Type: "hardcover-edition", Val: "78901"},
 				},
 				CustomColumns: []cwaCustomColumn{{
 					ID: 1, Label: "chapters", Name: "Chapters", Datatype: "int",
@@ -148,7 +149,10 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 				cwaBookListItem: cwaBookListItem{ID: 13, Title: "The Hobbit", ReadStatus: cwaStatusFinished},
 				Identifiers: []cwaIdentifier{
 					{Type: "isbn", Val: "978-0618260300"},
+					// calibre-web-automated writes hardcover-slug; the
+					// legacy hardcover slug loses to it when both exist
 					{Type: "hardcover", Val: "the-hobbit"},
+					{Type: "hardcover-slug", Val: "the-hobbit-cwa"},
 				},
 			})
 		default:
@@ -220,8 +224,11 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 	if current.AnilistID == nil || *current.AnilistID != "53390" {
 		t.Errorf("expected anilist id 53390, got %v", current.AnilistID)
 	}
-	if current.HardcoverID == nil || *current.HardcoverID != "attack-on-titan-3" {
-		t.Errorf("expected hardcover id attack-on-titan-3, got %v", current.HardcoverID)
+	if current.HardcoverBookID == nil || *current.HardcoverBookID != "123456" {
+		t.Errorf("expected hardcover book id 123456, got %v", current.HardcoverBookID)
+	}
+	if current.HardcoverEditionID == nil || *current.HardcoverEditionID != "78901" {
+		t.Errorf("expected hardcover edition id 78901, got %v", current.HardcoverEditionID)
 	}
 	if current.ISBN == nil || *current.ISBN != "978-0316396946" {
 		t.Errorf("expected isbn, got %v", current.ISBN)
@@ -268,8 +275,8 @@ func TestCWASourceGetRecentReads(t *testing.T) {
 	if hobbit.SeriesID != nil || len(recent[2].Previous) != 0 {
 		t.Errorf("expected no series context for The Hobbit")
 	}
-	if hobbit.HardcoverID == nil || *hobbit.HardcoverID != "the-hobbit" {
-		t.Errorf("expected hardcover id the-hobbit, got %v", hobbit.HardcoverID)
+	if hobbit.HardcoverSlug == nil || *hobbit.HardcoverSlug != "the-hobbit-cwa" {
+		t.Errorf("expected the hardcover-slug identifier to win, got %v", hobbit.HardcoverSlug)
 	}
 	if hobbit.ChapterCount != nil {
 		t.Errorf("expected no chapter count for The Hobbit, got %v", hobbit.ChapterCount)

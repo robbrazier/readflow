@@ -33,10 +33,25 @@ type authTransport struct {
 type SyncTarget interface {
 	GetName() string
 	ShouldProcess(book source.BookContext) bool
-	// UpdateReadStatus returns whether the book needed updating -
-	// in dry-run mode, whether a mutation would have been sent
-	UpdateReadStatus(book source.BookContext) (bool, error)
+	// UpdateReadStatus brings the target in line with the local progress
+	// and returns the outcome: whether a mutation was sent (or would
+	// have been, in dry-run mode), and any error encountered
+	UpdateReadStatus(book source.BookContext) (Outcome, error)
 }
+
+// Outcome is what a target did with a book
+type Outcome int
+
+const (
+	// OutcomeUpdated: the target was, or in dry-run would have been,
+	// changed to match the local progress
+	OutcomeUpdated Outcome = iota
+	// OutcomeUpToDate: the target already matched the local progress
+	OutcomeUpToDate
+	// OutcomeSkipped: nothing to do - e.g. the book isn't tracked on
+	// the target's account
+	OutcomeSkipped
+)
 
 func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", t.key))

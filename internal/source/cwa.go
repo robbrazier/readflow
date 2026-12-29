@@ -376,7 +376,7 @@ func (s *cwaSource) toBook(item cwaBookListItem, detail *cwaBookDetail) Book {
 	book.BookSeriesIndex = cwaSeriesIndex(item.SeriesIndex)
 
 	if detail != nil {
-		var isbn, anilistID, hardcoverID *string
+		var isbn, anilistID, hardcoverSlug, hardcoverBookID, hardcoverEditionID *string
 		for _, identifier := range detail.Identifiers {
 			value := identifier.Val
 			switch {
@@ -384,13 +384,23 @@ func (s *cwaSource) toBook(item cwaBookListItem, detail *cwaBookDetail) Book {
 				isbn = &value
 			case strings.EqualFold(identifier.Type, "anilist"):
 				anilistID = &value
-			case strings.EqualFold(identifier.Type, "hardcover"):
-				hardcoverID = &value
+			case strings.EqualFold(identifier.Type, "hardcover"), strings.EqualFold(identifier.Type, "hardcover-slug"):
+				// prefer calibre-web-automated's hardcover-slug when a
+				// book carries both it and the legacy hardcover slug
+				if hardcoverSlug == nil || strings.EqualFold(identifier.Type, "hardcover-slug") {
+					hardcoverSlug = &value
+				}
+			case strings.EqualFold(identifier.Type, "hardcover-id"):
+				hardcoverBookID = &value
+			case strings.EqualFold(identifier.Type, "hardcover-edition"):
+				hardcoverEditionID = &value
 			}
 		}
 		book.ISBN = isbn
 		book.AnilistID = anilistID
-		book.HardcoverID = hardcoverID
+		book.HardcoverSlug = hardcoverSlug
+		book.HardcoverBookID = hardcoverBookID
+		book.HardcoverEditionID = hardcoverEditionID
 		book.ChapterCount = s.chapterCount(detail)
 	}
 	return book
