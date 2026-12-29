@@ -63,7 +63,7 @@ func (t *HardcoverTarget) getPrivacySetting() (int, error) {
 	}
 	privacy := 1
 	if me := response.GetMe(); len(me) > 0 {
-		privacy = me[0].GetAccount_privacy_setting_id()
+		privacy = me[0].GetAccountPrivacySettingId()
 	}
 	t.privacy = &privacy
 	t.log.Debug().Int("privacySettingId", privacy).Msg("Hardcover account privacy setting")
@@ -138,25 +138,25 @@ func (t *HardcoverTarget) getCurrentBookProgress(ids hardcoverIdentifiers) (*har
 		response, lookupErr := hardcover.GetUserBookByEditionAndBookId(ctx, client, *ids.editionID, *ids.bookID)
 		err = lookupErr
 		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUser_books())
+			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
 		}
 	case ids.editionID != nil:
 		response, lookupErr := hardcover.GetUserBookByEdition(ctx, client, *ids.editionID)
 		err = lookupErr
 		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUser_books())
+			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
 		}
 	case ids.bookID != nil:
 		response, lookupErr := hardcover.GetUserBookByBookId(ctx, client, *ids.bookID)
 		err = lookupErr
 		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUser_books())
+			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
 		}
 	default:
 		response, lookupErr := hardcover.GetUserBookBySlug(ctx, client, *ids.slug)
 		err = lookupErr
 		if err == nil {
-			books = hardcover.AsUserBooks(response.GetMe()[0].GetUser_books())
+			books = hardcover.AsUserBooks(response.GetMe()[0].GetUserBooks())
 		}
 	}
 	if err != nil {
@@ -168,13 +168,13 @@ func (t *HardcoverTarget) getCurrentBookProgress(ids hardcoverIdentifiers) (*har
 	userBook := books[0]
 
 	result := hardcoverProgress{
-		bookId:  userBook.GetBook_id(),
-		status:  userBook.GetStatus_id(),
+		bookId:  userBook.GetBookId(),
+		status:  userBook.GetStatusId(),
 		pages:   userBook.GetEdition().Pages,
 		edition: userBook.GetEdition().Id,
 	}
 
-	reads := userBook.GetUser_book_reads()
+	reads := userBook.GetUserBookReads()
 	if len(reads) == 0 {
 		// book hasn't been started yet - assuming 0 progress
 		return &result, nil
@@ -187,7 +187,7 @@ func (t *HardcoverTarget) getCurrentBookProgress(ids hardcoverIdentifiers) (*har
 		result.pages = read.Edition.Pages
 	}
 
-	result.startTime = &read.Started_at
+	result.startTime = &read.StartedAt
 	progress := read.Progress
 	result.progress = progress
 	return &result, nil

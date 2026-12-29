@@ -3,11 +3,11 @@ package hardcover
 // userBookMethods is the shared shape of the user_books rows returned by
 // the GetUserBook* lookup queries (they all spread the same fragment)
 type userBookMethods interface {
-	GetStatus_id() int
-	GetBook_id() int
+	GetStatusId() int
+	GetBookId() int
 	GetBook() userBookFieldsBookBooks
 	GetEdition() userBookFieldsEditionEditions
-	GetUser_book_reads() []userBookFieldsUser_book_reads
+	GetUserBookReads() []userBookFieldsUserBookReads
 }
 
 // UserBook is any of the generated user_books row types

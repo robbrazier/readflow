@@ -3,6 +3,9 @@ operations:
   - queries.gql
   - mutations.gql
 generated: ../../internal/target/hardcover/generated.go
+casing:
+  default: auto_camel_case
+  all_enums: default
 bindings:
   bigint:
     type: int64
