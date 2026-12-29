@@ -28,10 +28,7 @@ type authTransport struct {
 }
 
 type SyncTarget interface {
-	Login() (string, error)
-	GetToken() string
 	GetName() string
-	GetCurrentUser() string
 	ShouldProcess(book source.BookContext) bool
 	UpdateReadStatus(book source.BookContext) error
 }

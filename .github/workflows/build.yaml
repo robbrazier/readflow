@@ -20,7 +20,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
       - uses: jdx/mise-action@5ac50f778e26fac95da98d50503682459e86d566 # v3
-      - run: task test || true # no tests right now - remove when first added
+      - run: just test
   build:
     runs-on: ubuntu-24.04
     needs: test

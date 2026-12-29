@@ -19,10 +19,15 @@ type SyncAction interface {
 type syncAction struct {
 	targets []target.SyncTarget
 	source  source.Source
+	dryRun  bool
 }
 
 func (a *syncAction) Sync() ([]SyncResult, error) {
-	log.Info().Msg("Running sync")
+	if a.dryRun {
+		log.Info().Msg("Running sync (dry run - no changes will be made)")
+	} else {
+		log.Info().Msg("Running sync")
+	}
 	recentReads, err := a.source.GetRecentReads()
 	var result []SyncResult
 	if err != nil {
@@ -51,6 +56,15 @@ func (a *syncAction) processTarget(
 			log.Debug().Msg("Skipping processing of ineligible book")
 			continue
 		}
+		if a.dryRun {
+			// show what would happen, but don't touch the target's API
+			event := log.Info()
+			if book.Current.ProgressPercent != nil {
+				event = event.Float64("progress", *book.Current.ProgressPercent)
+			}
+			event.Msg("Would update reading status")
+			continue
+		}
 		log.Info().Msg("Processing")
 		err := t.UpdateReadStatus(book)
 		if err != nil {
@@ -59,10 +73,10 @@ func (a *syncAction) processTarget(
 	}
 }
 
-func NewSyncAction(sources []source.Source, targets []target.SyncTarget) SyncAction {
-	enabledSource := sources[0]
+func NewSyncAction(enabledSource source.Source, targets []target.SyncTarget, dryRun bool) SyncAction {
 	return &syncAction{
 		targets: targets,
 		source:  enabledSource,
+		dryRun:  dryRun,
 	}
 }

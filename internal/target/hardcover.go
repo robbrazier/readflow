@@ -12,7 +12,6 @@ import (
 	"github.com/RobBrazier/readflow/internal/target/hardcover"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
-	"github.com/spf13/cobra"
 )
 
 //go:generate go tool genqlient ../../schemas/hardcover/genqlient.yaml
@@ -35,10 +34,6 @@ type hardcoverProgress struct {
 	edition   int
 }
 
-func (t HardcoverTarget) Login() (string, error) {
-	return "https://hardcover.app/account/api", nil
-}
-
 func (t *HardcoverTarget) getClient() graphql.Client {
 	if t.client == nil {
 		t.client = t.GraphQLTarget.getClient(t.ApiUrl, t.GetToken())
@@ -48,12 +43,6 @@ func (t *HardcoverTarget) getClient() graphql.Client {
 
 func (t HardcoverTarget) GetToken() string {
 	return config.Get().String("target.hardcover.token")
-}
-
-func (t *HardcoverTarget) GetCurrentUser() string {
-	response, err := hardcover.GetCurrentUser(t.ctx, t.getClient())
-	cobra.CheckErr(err)
-	return response.GetMe()[0].GetUsername()
 }
 
 func (t HardcoverTarget) ShouldProcess(book source.BookContext) bool {

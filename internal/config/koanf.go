@@ -20,7 +20,8 @@ var k = koanf.New(DELIMITER)
 func Load(filePath string) {
 	_ = k.Load(confmap.Provider(map[string]any{
 		"sync.days":      7,
-		"source.enabled": []string{"database"},
+		"sync.dryrun":    false,
+		"source.enabled": "database",
 		"target.enabled": []string{"hardcover"},
 	}, DELIMITER), nil)
 
@@ -31,27 +32,41 @@ func Load(filePath string) {
 		}
 	}
 
-	// legacy environment variables
+	// deprecated, unprefixed environment variables - still mapped so existing
+	// deployments keep working, but each use logs a warning pointing at the
+	// READFLOW_ prefixed replacement
 	_ = k.Load(env.Provider(DELIMITER, env.Opt{
 		TransformFunc: func(k, v string) (string, any) {
-			allowed := map[string]string{
-				"SOURCE":              "source.enabled",
-				"TARGETS":             "target.enabled",
-				"SYNC_DAYS":           "sync.days",
-				"COLUMN_CHAPTER":      "source.chapter_column",
-				"DATABASE_CALIBRE":    "source.database.calibre",
-				"DATABASE_CALIBREWEB": "source.database.calibre_web",
-				"TOKEN_ANILIST":       "target.anilist.token",
-				"TOKEN_HARDCOVER":     "target.hardcover.token",
+			legacy := map[string]struct {
+				key         string
+				replacement string
+				list        bool
+			}{
+				"SOURCE":              {"source.enabled", "READFLOW_SOURCE", false},
+				"TARGETS":             {"target.enabled", "READFLOW_TARGETS", true},
+				"SYNC_DAYS":           {"sync.days", "READFLOW_SYNC_DAYS", false},
+				"DRY_RUN":             {"sync.dryrun", "READFLOW_SYNC_DRYRUN", false},
+				"COLUMN_CHAPTER":      {"source.chapter_column", "source.<source>.chapter_column", false},
+				"DATABASE_CALIBRE":    {"source.database.calibre", "READFLOW_SOURCE_DATABASE_CALIBRE", false},
+				"DATABASE_CALIBREWEB": {"source.database.calibre_web", "READFLOW_SOURCE_DATABASE_CALIBREWEB", false},
+				"TOKEN_ANILIST":       {"target.anilist.token", "READFLOW_TARGET_ANILIST_TOKEN", false},
+				"TOKEN_HARDCOVER":     {"target.hardcover.token", "READFLOW_TARGET_HARDCOVER_TOKEN", false},
 			}
-			if key, ok := allowed[k]; ok {
-				if strings.Contains(v, " ") {
-					return key, strings.Split(v, " ")
+			if legacyVar, ok := legacy[k]; ok {
+				log.Warn().
+					Str("variable", k).
+					Str("use instead", legacyVar.replacement).
+					Msg("Deprecated environment variable - support will be removed in a future release")
+				if legacyVar.list {
+					if strings.Contains(v, ",") {
+						return legacyVar.key, strings.Split(v, ",")
+					}
+					if strings.Contains(v, " ") {
+						return legacyVar.key, strings.Split(v, " ")
+					}
+					return legacyVar.key, []string{v}
 				}
-				if strings.Contains(v, ",") {
-					return key, strings.Split(v, ",")
-				}
-				return key, v
+				return legacyVar.key, v
 			}
 			return "", ""
 		},
@@ -61,11 +76,19 @@ func Load(filePath string) {
 		Prefix: "READFLOW_",
 		TransformFunc: func(k, v string) (string, any) {
 			k = strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(k, "READFLOW_")), "_", ".")
+			// the deprecated SOURCE and TARGETS variables keep their names
+			// under the prefix, where the underscore rule can't reach them
+			switch k {
+			case "source":
+				k = "source.enabled"
+			case "targets":
+				k = "target.enabled"
+			}
 			if strings.Contains(v, ",") {
 				return k, strings.Split(v, ",")
 			}
 			// always convert slice environment variables to slices
-			if slices.Contains([]string{"source.enabled", "target.enabled"}, k) {
+			if slices.Contains([]string{"target.enabled"}, k) {
 				return k, []string{v}
 			}
 			return k, v
@@ -75,6 +98,35 @@ func Load(filePath string) {
 
 func Get() *koanf.Koanf {
 	return k
+}
+
+// Source returns the single enabled source. source.enabled is a string now,
+// but configs and environment variables from earlier versions may still hold
+// a list; the first entry is used and a warning points at the new form
+func Source() string {
+	switch value := k.Get("source.enabled").(type) {
+	case string:
+		return value
+	case []string:
+		if len(value) > 0 {
+			log.Warn().
+				Str("config key", "source.enabled").
+				Strs("value", value).
+				Msg("source.enabled should be a single value; using the first entry")
+			return value[0]
+		}
+	case []any:
+		if len(value) > 0 {
+			if name, ok := value[0].(string); ok {
+				log.Warn().
+					Str("config key", "source.enabled").
+					Str("value", name).
+					Msg("source.enabled should be a single value; using the first entry")
+				return name
+			}
+		}
+	}
+	return ""
 }
 
 func Set(key string, val any) error {

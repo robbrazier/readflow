@@ -50,30 +50,6 @@ type FinishBookProgressUpdate_user_book_readUserBookReadIdType struct {
 // GetId returns FinishBookProgressUpdate_user_book_readUserBookReadIdType.Id, and is useful for accessing the field via an interface.
 func (v *FinishBookProgressUpdate_user_book_readUserBookReadIdType) GetId() int { return v.Id }
 
-// GetCurrentUserMeUsers includes the requested fields of the GraphQL type users.
-// The GraphQL type's documentation follows.
-//
-// columns and relationships of "users"
-type GetCurrentUserMeUsers struct {
-	Name     string `json:"name"`
-	Username string `json:"username"`
-}
-
-// GetName returns GetCurrentUserMeUsers.Name, and is useful for accessing the field via an interface.
-func (v *GetCurrentUserMeUsers) GetName() string { return v.Name }
-
-// GetUsername returns GetCurrentUserMeUsers.Username, and is useful for accessing the field via an interface.
-func (v *GetCurrentUserMeUsers) GetUsername() string { return v.Username }
-
-// GetCurrentUserResponse is returned by GetCurrentUser on success.
-type GetCurrentUserResponse struct {
-	// execute function "me" which returns "users"
-	Me []GetCurrentUserMeUsers `json:"me"`
-}
-
-// GetMe returns GetCurrentUserResponse.Me, and is useful for accessing the field via an interface.
-func (v *GetCurrentUserResponse) GetMe() []GetCurrentUserMeUsers { return v.Me }
-
 // GetUserBooksBySlugMeUsers includes the requested fields of the GraphQL type users.
 // The GraphQL type's documentation follows.
 //
@@ -755,37 +731,6 @@ func FinishBookProgress(
 	}
 
 	data_ = &FinishBookProgressResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by GetCurrentUser.
-const GetCurrentUser_Operation = `
-query GetCurrentUser {
-	me {
-		name
-		username
-	}
-}
-`
-
-func GetCurrentUser(
-	ctx_ context.Context,
-	client_ graphql.Client,
-) (data_ *GetCurrentUserResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "GetCurrentUser",
-		Query:  GetCurrentUser_Operation,
-	}
-
-	data_ = &GetCurrentUserResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

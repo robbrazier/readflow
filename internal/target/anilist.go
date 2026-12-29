@@ -11,7 +11,6 @@ import (
 	"github.com/RobBrazier/readflow/internal/target/anilist"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
-	"github.com/spf13/cobra"
 )
 
 //go:generate go tool genqlient ../../schemas/anilist/genqlient.yaml
@@ -31,10 +30,6 @@ func dereferenceDefault[T any](pointer *T, defaultValue T) T {
 	return *pointer
 }
 
-func (t AnilistTarget) Login() (string, error) {
-	return "https://anilist.co/api/v2/oauth/authorize?client_id=21288&response_type=token", nil
-}
-
 func (t *AnilistTarget) getClient() graphql.Client {
 	if t.client == nil {
 		t.client = t.GraphQLTarget.getClient(t.ApiUrl, t.GetToken())
@@ -43,7 +38,9 @@ func (t *AnilistTarget) getClient() graphql.Client {
 }
 
 func (t AnilistTarget) GetToken() string {
-	return config.Get().String("target.hardcover.token")
+	// note: the anilist token is read from target.anilist.token;
+	// this used to point at the hardcover token by mistake
+	return config.Get().String("target.anilist.token")
 }
 
 func (t AnilistTarget) ShouldProcess(book source.BookContext) bool {
@@ -55,12 +52,6 @@ func (t AnilistTarget) ShouldProcess(book source.BookContext) bool {
 		return false
 	}
 	return true
-}
-
-func (t *AnilistTarget) GetCurrentUser() string {
-	response, err := anilist.GetCurrentUser(t.ctx, t.getClient())
-	cobra.CheckErr(err)
-	return response.Viewer.Name
 }
 
 func (t *AnilistTarget) getLocalVolumes(book source.Book, maxVolumes int) int {

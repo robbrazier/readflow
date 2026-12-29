@@ -28,15 +28,44 @@ compiled for MacOS, Linux and Windows (arm64, amd64 and i386)
 
 ## Setup
 
-Once installed, you'll need to configure the CLI.
-This can be done by following the instructions in the below command:
+Copy [config.example.toml](config.example.toml) to the config location
+(eg. `~/.config/readflow/config.toml`) and fill in your details, or
+configure everything via environment variables (see
+[Environment Variables](#environment-variables)).
 
-```bash
-readflow setup
-```
+## Sources
 
-This will take you through a guided form to get all the information required
-for the application
+The source is where readflow gets your reading progress from. Only one
+source can be enabled at a time, and it is set via `source.enabled` in
+the config (or the `READFLOW_SOURCE`/`--source` option):
+
+- `database` (default) - reads your reading progress directly from the Calibre
+(`metadata.db`) and Calibre-Web (`app.db`) sqlite files, which need to be
+accessible to readflow
+- `cwa` - talks to the [Calibre-Web Automated](https://github.com/crocodilestick/Calibre-Web-Automated)
+5.0+ [JSON API](https://calibre-web-automated.org/) instead, so no databases
+need to be mounted:
+
+    ```toml
+    [source]
+    enabled = "cwa"
+
+    [source.cwa]
+    url = "https://calibre-web.example.com"
+    username = "your-cwa-username"
+    password = "your-cwa-password"
+    chapter_column = "chapters" # optional custom column *label* for chapter counts
+    ```
+
+    The equivalent environment variables are
+    `READFLOW_SOURCE_CWA_URL`, `READFLOW_SOURCE_CWA_USERNAME`,
+    `READFLOW_SOURCE_CWA_PASSWORD` and `READFLOW_SOURCE_CWA_CHAPTER_COLUMN`.
+
+> [!NOTE]
+> On the `cwa` source, `sync.days` acts as a lookaround budget rather than an
+> exact date filter (the API doesn't expose last-read timestamps), so a book
+> read just outside the window may still be synced. Targets skip books that
+> are already up-to-date, so this is harmless.
 
 ## Sync
 
@@ -47,6 +76,13 @@ readflow sync
 ```
 
 And this will pull recent reads and sync them to the providers configured
+
+Add `--dry-run` to preview what would be synced, without making any
+changes to Anilist or Hardcover:
+
+```bash
+readflow sync --dry-run
+```
 
 > [!IMPORTANT]
 > Currently you are required to set calibre identifiers for the providers in the
@@ -87,17 +123,43 @@ docker pull ghcr.io/robbrazier/readflow
 
 <!-- markdownlint-capture -->
 <!-- markdownlint-disable MD013 -->
-| Name                | Default           | Notes                                                                                                               |
-|---------------------|-------------------|---------------------------------------------------------------------------------------------------------------------|
-| SOURCE              | database          | Leave as default - there are no other options currently                                                             |
-| TARGETS             | anilist,hardcover | Defaults to all targets                                                                                             |
-| COLUMN_CHAPTER      | false             | Only used for Anilist - set if you want to count chapters                                                           |
-| DATABASE_CALIBRE    | /data/metadata.db | Mount your metadata.db here                                                                                         |
-| DATABASE_CALIBREWEB | /data/app.db      | Mount your app.db here                                                                                              |
-| CRON_SCHEDULE       | @hourly           | See [crontab.guru](https://crontab.guru/#@hourly) for syntax                                                        |
-| TOKEN_ANILIST       |                   | Anilist token - Retrieve from [here](https://anilist.co/api/v2/oauth/authorize?client_id=21288&response_type=token) |
-| TOKEN_HARDCOVER     |                   | Hardcover token - Retrieve from [here](https://hardcover.app/account/api)                                           |
-| SYNC_DAYS           | 1                 | Number of days of reading history to sync                                                                           |
+| Name                                    | Default           | Notes                                                                                                               |
+|-----------------------------------------|-------------------|---------------------------------------------------------------------------------------------------------------------|
+| READFLOW_SOURCE                         | database          | `database` or `cwa` - see [Sources](#sources)                                                                       |
+| READFLOW_TARGETS                        | anilist,hardcover | Defaults to all targets                                                                                             |
+| READFLOW_SYNC_DAYS                      | 7                 | Number of days of reading history to sync                                                                           |
+| READFLOW_SYNC_DRYRUN                    | false             | Log what would be synced without making any changes                                                                 |
+| READFLOW_TARGET_ANILIST_TOKEN           |                   | Anilist token - Retrieve from [here](https://anilist.co/api/v2/oauth/authorize?client_id=21288&response_type=token) |
+| READFLOW_TARGET_HARDCOVER_TOKEN         |                   | Hardcover token - Retrieve from [here](https://hardcover.app/account/api/keys/new?scope=read%3Acatalog+read%3Alibrary+read%3Ame%3Acontent+write%3Alibrary)                                           |
+| READFLOW_SOURCE_DATABASE_CALIBRE        | /data/metadata.db | `database` source - mount your metadata.db here                                                                     |
+| READFLOW_SOURCE_DATABASE_CALIBREWEB     | /data/app.db      | `database` source - mount your app.db here                                                                          |
+| READFLOW_SOURCE_DATABASE_CHAPTER_COLUMN |                   | `database` source - calibre column *key* holding chapter counts, eg. `custom_column_1`                              |
+| READFLOW_SOURCE_CWA_URL                 |                   | `cwa` source - Calibre-Web Automated 5.0+ server url                                                                |
+| READFLOW_SOURCE_CWA_USERNAME            |                   | `cwa` source - CWA account username                                                                                 |
+| READFLOW_SOURCE_CWA_PASSWORD            |                   | `cwa` source - CWA account password                                                                                 |
+| READFLOW_SOURCE_CWA_CHAPTER_COLUMN      |                   | `cwa` source - optional custom column *label* for chapter counts                                                    |
+| CRON_SCHEDULE                           | @hourly           | Docker only - see [crontab.guru](https://crontab.guru/#@hourly) for syntax                                          |
+<!-- markdownlint-restore -->
+
+### Deprecated Environment Variables
+
+The unprefixed variables below are **deprecated** and will be removed in a
+future release. They still work, but every run logs a warning - switch to the
+`READFLOW_` prefixed equivalents listed above.
+
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
+| Name                | Default           | Replacement                               |
+|---------------------|-------------------|-------------------------------------------|
+| SOURCE              | database          | `READFLOW_SOURCE`                         |
+| TARGETS             | anilist,hardcover | `READFLOW_TARGETS`                        |
+| SYNC_DAYS           | 1                 | `READFLOW_SYNC_DAYS`                      |
+| DRY_RUN             | false             | `READFLOW_SYNC_DRYRUN`                    |
+| COLUMN_CHAPTER      | false             | no replacement - superseded by per-source `chapter_column` settings |
+| DATABASE_CALIBRE    | /data/metadata.db | `READFLOW_SOURCE_DATABASE_CALIBRE`        |
+| DATABASE_CALIBREWEB | /data/app.db      | `READFLOW_SOURCE_DATABASE_CALIBREWEB`     |
+| TOKEN_ANILIST       |                   | `READFLOW_TARGET_ANILIST_TOKEN`           |
+| TOKEN_HARDCOVER     |                   | `READFLOW_TARGET_HARDCOVER_TOKEN`         |
 <!-- markdownlint-restore -->
 
 ### Run modes

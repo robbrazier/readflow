@@ -26,5 +26,6 @@ type BookContext struct {
 func GetSources(days int) map[string]Source {
 	return map[string]Source{
 		"database": NewDatabaseSource(days),
+		"cwa":      NewCWASource(days),
 	}
 }

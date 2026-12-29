@@ -1,7 +1,6 @@
 package source
 
 import (
-	"errors"
 	"fmt"
 	"os"
 
@@ -9,7 +8,6 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
-	"github.com/spf13/cobra"
 	_ "modernc.org/sqlite"
 )
 
@@ -26,10 +24,9 @@ type chaptersRow struct {
 
 const CHAPTERS_COLUMN = "columns.chapter"
 
+// the caller checks both files exist and exits with a helpful
+// message first, so this only builds the read-only DSN
 func (s *databaseSource) getReadOnlyDbString(file string) string {
-	if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
-		cobra.CheckErr(fmt.Sprintf("Unable to access database %s. Is the path correct?", file))
-	}
 	return fmt.Sprintf("file:%s?mode=ro", file)
 }
 

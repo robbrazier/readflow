@@ -1,11 +1,3 @@
-query GetCurrentUser {
-  Viewer {
-    id
-    name
-  }
-}
-
-
 query GetUserMediaById($mediaId: Int) {
   Media(id: $mediaId, type: MANGA) {
     volumes
