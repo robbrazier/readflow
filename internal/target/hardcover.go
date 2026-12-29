@@ -291,8 +291,8 @@ func (t *HardcoverTarget) startProgress(bookId, userBookId, pages, edition, stat
 
 // resolveBookID works out which Hardcover book a calibre book refers to
 // when the account doesn't track it yet: the hardcover-id identifier is
-// used directly, and otherwise the book is looked up by its edition id
-// or slug. It returns 0 when nothing resolves to a book id
+// used directly, and otherwise the book is looked up by its edition id.
+// It returns 0 when nothing resolves to a book id
 func (t *HardcoverTarget) resolveBookID(ids hardcoverIdentifiers) (int, error) {
 	ctx := t.ctx
 	client := t.getClient()
@@ -307,14 +307,6 @@ func (t *HardcoverTarget) resolveBookID(ids hardcoverIdentifiers) (int, error) {
 		if editions := response.GetEditions(); len(editions) > 0 {
 			return editions[0].GetBookId(), nil
 		}
-	case ids.slug != nil:
-		response, err := hardcover.GetBookIdBySlug(ctx, client, *ids.slug)
-		if err != nil {
-			return 0, err
-		}
-		if books := response.GetBooks(); len(books) > 0 {
-			return books[0].GetId(), nil
-		}
 	}
 	return 0, nil
 }
@@ -323,16 +315,23 @@ func (t *HardcoverTarget) resolveBookID(ids hardcoverIdentifiers) (int, error) {
 // user's book with the account's privacy setting and the status matching
 // the local progress, then records that progress as the first read, so
 // the next run finds and updates the book like any other. The read's
-// dates come from the source when it knows them
+// dates come from the source when it knows them. A hardcover-edition is
+// required: without it the created book has no edition, and its reads
+// end up with no page counts to measure progress by
 func (t *HardcoverTarget) startTracking(book source.Book, ids hardcoverIdentifiers, localProgress float64) (Outcome, error) {
 	log := t.log.With().Str("book", book.BookName).Logger()
+
+	if ids.editionID == nil {
+		log.Warn().Msg("No hardcover-edition on the calibre book - not adding it to Hardcover")
+		return OutcomeSkipped, nil
+	}
 
 	bookID, err := t.resolveBookID(ids)
 	if err != nil {
 		return OutcomeUpdated, err
 	}
 	if bookID == 0 {
-		log.Warn().Msg("No hardcover-id and the book could not be found by edition or slug - cannot start tracking it")
+		log.Warn().Msg("The hardcover edition could not be matched to a book on Hardcover - cannot start tracking it")
 		return OutcomeSkipped, nil
 	}
 

@@ -90,26 +90,6 @@ type GetBookIdByEditionResponse struct {
 // GetEditions returns GetBookIdByEditionResponse.Editions, and is useful for accessing the field via an interface.
 func (v *GetBookIdByEditionResponse) GetEditions() []GetBookIdByEditionEditions { return v.Editions }
 
-// GetBookIdBySlugBooks includes the requested fields of the GraphQL type books.
-// The GraphQL type's documentation follows.
-//
-// columns and relationships of "books"
-type GetBookIdBySlugBooks struct {
-	Id int `json:"id"`
-}
-
-// GetId returns GetBookIdBySlugBooks.Id, and is useful for accessing the field via an interface.
-func (v *GetBookIdBySlugBooks) GetId() int { return v.Id }
-
-// GetBookIdBySlugResponse is returned by GetBookIdBySlug on success.
-type GetBookIdBySlugResponse struct {
-	// An array relationship
-	Books []GetBookIdBySlugBooks `json:"books"`
-}
-
-// GetBooks returns GetBookIdBySlugResponse.Books, and is useful for accessing the field via an interface.
-func (v *GetBookIdBySlugResponse) GetBooks() []GetBookIdBySlugBooks { return v.Books }
-
 // GetUserBooksBatchMeUsers includes the requested fields of the GraphQL type users.
 // The GraphQL type's documentation follows.
 //
@@ -670,14 +650,6 @@ type __GetBookIdByEditionInput struct {
 
 // GetEditionId returns __GetBookIdByEditionInput.EditionId, and is useful for accessing the field via an interface.
 func (v *__GetBookIdByEditionInput) GetEditionId() int { return v.EditionId }
-
-// __GetBookIdBySlugInput is used internally by genqlient
-type __GetBookIdBySlugInput struct {
-	Slug string `json:"slug"`
-}
-
-// GetSlug returns __GetBookIdBySlugInput.Slug, and is useful for accessing the field via an interface.
-func (v *__GetBookIdBySlugInput) GetSlug() string { return v.Slug }
 
 // __GetUserBooksBatchInput is used internally by genqlient
 type __GetUserBooksBatchInput struct {
@@ -1252,40 +1224,6 @@ func GetBookIdByEdition(
 	}
 
 	data_ = &GetBookIdByEditionResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by GetBookIdBySlug.
-const GetBookIdBySlug_Operation = `
-query GetBookIdBySlug ($slug: String!) {
-	books(where: {slug:{_eq:$slug}}) {
-		id
-	}
-}
-`
-
-func GetBookIdBySlug(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	slug string,
-) (data_ *GetBookIdBySlugResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "GetBookIdBySlug",
-		Query:  GetBookIdBySlug_Operation,
-		Variables: &__GetBookIdBySlugInput{
-			Slug: slug,
-		},
-	}
-
-	data_ = &GetBookIdBySlugResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

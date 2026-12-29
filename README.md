@@ -101,10 +101,12 @@ readflow sync --dry-run
 
 > [!NOTE]
 > Books missing from your Hardcover account are added automatically when
-> progress is reported for them - created from `hardcover-id`, or by
-> looking the book up on Hardcover by its edition id or slug. They
-> inherit your Hardcover account privacy setting, so private accounts
-> stay private - the same behaviour as
+> progress is reported for them and the calibre book carries a
+> `hardcover-edition` identifier - created from `hardcover-id`, or by
+> looking the edition up on Hardcover. Books without one are skipped,
+> since the created read would have no page counts to measure progress
+> by. They inherit your Hardcover account privacy setting, so private
+> accounts stay private - the same behaviour as
 > [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated).
 > Progress updates to books already on your account don't change their privacy.
 

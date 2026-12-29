@@ -27,7 +27,7 @@ type fakeGraphQL struct {
 	lookups        []string         // operation names of the user_books lookups
 	emptyBooks     bool             // serve no user_books, like a book not on the account
 	emptyReads     bool             // serve a user_book without reads, like one never started
-	noSlugMatch    bool             // serve no books for the slug lookup, like a typo'd slug
+	noEditionMatch bool             // serve no editions for the edition lookup, like an unknown id
 	tracked        []map[string]any // variables of the TrackUserBook mutations
 	started        []map[string]any // variables of the StartBookProgress mutations
 	finished       []map[string]any // variables of the FinishBookProgress mutations
@@ -101,19 +101,13 @@ func (f *fakeGraphQL) handler(w http.ResponseWriter, r *http.Request) {
 			},
 		})
 	case strings.Contains(body.Query, "GetBookIdByEdition"):
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"data": map[string]any{
-				"editions": []map[string]any{{"book_id": 42}},
-			},
-		})
-	case strings.Contains(body.Query, "GetBookIdBySlug"):
-		books := []map[string]any{{"id": 42}}
-		if f.noSlugMatch {
-			books = nil
+		editions := []map[string]any{{"book_id": 42}}
+		if f.noEditionMatch {
+			editions = nil
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"data": map[string]any{
-				"books": books,
+				"editions": editions,
 			},
 		})
 	case strings.Contains(body.Query, "mutation"):
@@ -321,7 +315,9 @@ func TestHardcoverTargetStartTracking(t *testing.T) {
 			target := NewHardcoverTarget(context.Background(), false).(*HardcoverTarget)
 			target.ApiUrl = server.URL
 
-			outcome, err := target.UpdateReadStatus(testBook(tt.localPercent))
+			book := testBook(tt.localPercent)
+			book.Current.HardcoverEditionID = pointer("7")
+			outcome, err := target.UpdateReadStatus(book)
 			if err != nil {
 				t.Fatalf("UpdateReadStatus() error: %v", err)
 			}
@@ -335,7 +331,10 @@ func TestHardcoverTargetStartTracking(t *testing.T) {
 				t.Fatalf("expected 1 TrackUserBook mutation, got %d", len(fake.tracked))
 			}
 			if bookId, _ := fake.tracked[0]["bookId"].(float64); int(bookId) != 42 {
-				t.Errorf("TrackUserBook bookId = %v, want 42 (resolved by slug)", fake.tracked[0]["bookId"])
+				t.Errorf("TrackUserBook bookId = %v, want 42 (resolved by edition)", fake.tracked[0]["bookId"])
+			}
+			if editionId, _ := fake.tracked[0]["editionId"].(float64); int(editionId) != 7 {
+				t.Errorf("TrackUserBook editionId = %v, want 7", fake.tracked[0]["editionId"])
 			}
 			if status, _ := fake.tracked[0]["status"].(float64); int(status) != tt.wantStatus {
 				t.Errorf("TrackUserBook status = %v, want %d", fake.tracked[0]["status"], tt.wantStatus)
@@ -363,7 +362,9 @@ func TestHardcoverTargetStartTrackingDryRun(t *testing.T) {
 	target := NewHardcoverTarget(context.Background(), true).(*HardcoverTarget)
 	target.ApiUrl = server.URL
 
-	outcome, err := target.UpdateReadStatus(testBook(80.0))
+	book := testBook(80.0)
+	book.Current.HardcoverEditionID = pointer("7")
+	outcome, err := target.UpdateReadStatus(book)
 	if err != nil {
 		t.Fatalf("UpdateReadStatus() error: %v", err)
 	}
@@ -375,25 +376,42 @@ func TestHardcoverTargetStartTrackingDryRun(t *testing.T) {
 	}
 }
 
-// without a usable book id (a slug that matches nothing on Hardcover,
-// and no hardcover-id), the book can't be tracked and is skipped
-func TestHardcoverTargetUntrackedWithoutBookId(t *testing.T) {
-	fake := &fakeGraphQL{emptyBooks: true, noSlugMatch: true}
-	server := httptest.NewServer(http.HandlerFunc(fake.handler))
-	t.Cleanup(server.Close)
-
-	target := NewHardcoverTarget(context.Background(), false).(*HardcoverTarget)
-	target.ApiUrl = server.URL
-
-	outcome, err := target.UpdateReadStatus(testBook(80.0))
-	if err != nil {
-		t.Fatalf("UpdateReadStatus() error: %v", err)
+// starting a new book requires a hardcover-edition: without one the
+// created read would have no page counts to measure progress by
+func TestHardcoverTargetStartTrackingRequiresEdition(t *testing.T) {
+	tests := []struct {
+		name string
+		book source.BookContext
+	}{
+		// a slug is no longer enough on its own
+		{"slug only", testBook(80.0)},
+		// the edition is known, but it doesn't match anything on Hardcover
+		{"edition not found", func() source.BookContext {
+			book := testBook(80.0)
+			book.Current.HardcoverEditionID = pointer("99")
+			return book
+		}()},
 	}
-	if outcome != OutcomeSkipped {
-		t.Errorf("expected the unresolvable book to be skipped, got %v", outcome)
-	}
-	if fake.mutations != 0 {
-		t.Errorf("expected no mutations for an unresolvable book, got %d", fake.mutations)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := &fakeGraphQL{emptyBooks: true, noEditionMatch: tt.name == "edition not found"}
+			server := httptest.NewServer(http.HandlerFunc(fake.handler))
+			t.Cleanup(server.Close)
+
+			target := NewHardcoverTarget(context.Background(), false).(*HardcoverTarget)
+			target.ApiUrl = server.URL
+
+			outcome, err := target.UpdateReadStatus(tt.book)
+			if err != nil {
+				t.Fatalf("UpdateReadStatus() error: %v", err)
+			}
+			if outcome != OutcomeSkipped {
+				t.Errorf("expected the book to be skipped, got %v", outcome)
+			}
+			if fake.mutations != 0 {
+				t.Errorf("expected no mutations for an untrackable book, got %d", fake.mutations)
+			}
+		})
 	}
 }
 
@@ -484,6 +502,7 @@ func TestHardcoverTargetSourceTimes(t *testing.T) {
 		fake := &fakeGraphQL{emptyReads: true}
 		target := hardcoverTargetWithFake(t, fake, false)
 		book := testBook(80.0)
+		book.Current.HardcoverEditionID = pointer("7")
 		book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
 		if _, err := target.UpdateReadStatus(book); err != nil {
 			t.Fatalf("UpdateReadStatus() error: %v", err)
@@ -538,6 +557,7 @@ func TestHardcoverTargetStartTrackingUsesSourceTimes(t *testing.T) {
 	target.ApiUrl = server.URL
 
 	book := testBook(100.0)
+	book.Current.HardcoverEditionID = pointer("7")
 	book.Current.StartedAt = source.Time{Time: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
 	book.Current.FinishedAt = source.Time{Time: time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)}
 

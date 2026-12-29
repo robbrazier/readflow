@@ -18,12 +18,6 @@ query GetUserBooksBatch($slugs: [String!]!, $bookIds: [Int!]!, $editionIds: [Int
   }
 }
 
-query GetBookIdBySlug($slug: String!) {
-  books(where: {slug: {_eq: $slug}}) {
-    id
-  }
-}
-
 query GetBookIdByEdition($editionId: Int!) {
   editions(where: {id: {_eq: $editionId}}) {
     book_id
