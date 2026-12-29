@@ -26,6 +26,7 @@ func Load(filePath string) {
 	_ = k.Load(confmap.Provider(map[string]any{
 		"sync.days":      7,
 		"sync.dryrun":    false,
+		"sync.quiet":     false,
 		"source.enabled": "database",
 		"target.enabled": []string{"hardcover"},
 	}, DELIMITER), nil)

@@ -430,7 +430,9 @@ func (t *HardcoverTarget) UpdateReadStatus(book source.BookContext) (Outcome, er
 	log := t.log.With().Str("book", book.Current.BookName).Logger()
 
 	if localProgress <= remoteProgress {
-		summary(log, book.Current, localProgress, remoteProgress).Msg("Up to date")
+		if !t.Quiet {
+			summary(log, book.Current, localProgress, remoteProgress).Msg("Up to date")
+		}
 		return OutcomeUpToDate, nil
 	}
 	// the writes below may create the book on the account, which

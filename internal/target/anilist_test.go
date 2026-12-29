@@ -1,6 +1,7 @@
 package target
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/RobBrazier/readflow/internal/source"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 )
 
 // a fake Anilist GraphQL server that serves a configurable media page
@@ -277,6 +280,35 @@ func TestAnilistTargetWithoutSourceTimesSendsNoDates(t *testing.T) {
 	}
 	if completedAt := fake.variables["completedAt"]; completedAt != nil {
 		t.Errorf("completedAt = %v, want null", completedAt)
+	}
+}
+
+// quiet hides the "Up to date" lines but not the outcome
+func TestAnilistTargetQuiet(t *testing.T) {
+	var output bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&output)
+	t.Cleanup(func() { log.Logger = previous })
+
+	media := pausedMedia(15, 1100)
+	entry := media["mediaListEntry"].(map[string]any)
+	entry["progressVolumes"] = 6
+	entry["progress"] = 180
+
+	target, _ := anilistTarget(t, media)
+	target.SetQuiet(true)
+	book := mangaVolume(6, 180)
+	anilistPrepare(t, target, book)
+
+	outcome, err := target.UpdateReadStatus(book)
+	if err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	if outcome != OutcomeUpToDate {
+		t.Errorf("expected the up-to-date outcome, got %v", outcome)
+	}
+	if strings.Contains(output.String(), "Up to date") {
+		t.Errorf("expected quiet to hide the up-to-date line, got: %s", output.String())
 	}
 }
 

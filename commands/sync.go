@@ -71,10 +71,19 @@ func SyncCommand() *cli.Command {
 					return config.Set("sync.dryrun", b)
 				},
 			},
+			&cli.BoolFlag{
+				Name:    "quiet",
+				Aliases: []string{"q"},
+				Usage:   "Hide the per-book up-to-date lines; the summary and any changes still log",
+				Action: func(ctx context.Context, c *cli.Command, b bool) error {
+					return config.Set("sync.quiet", b)
+				},
+			},
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			days := config.Get().Int("sync.days")
 			dryRun := config.Get().Bool("sync.dryrun")
+			quiet := config.Get().Bool("sync.quiet")
 			sourceName := config.Source()
 			if err := validateAllowedValues("source", []string{sourceName}, ALLOWED_SOURCES); err != nil {
 				return err
@@ -88,10 +97,11 @@ func SyncCommand() *cli.Command {
 				Strs("targets", targets).
 				Int("days", days).
 				Bool("dryRun", dryRun).
+				Bool("quiet", quiet).
 				Msg("running with config")
 
 			availableSources := source.GetSources(days)
-			availableTargets := target.GetTargets(ctx, dryRun)
+			availableTargets := target.GetTargets(ctx, dryRun, quiet)
 
 			enabledSource := availableSources[sourceName]
 			var enabledTargets []target.SyncTarget

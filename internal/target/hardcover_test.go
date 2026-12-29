@@ -445,6 +445,37 @@ func TestHardcoverTargetLogsSourceTimes(t *testing.T) {
 	}
 }
 
+// quiet hides the "Up to date" lines but not the would-be changes or
+// the outcome
+func TestHardcoverTargetQuiet(t *testing.T) {
+	var output bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&output)
+	t.Cleanup(func() { log.Logger = previous })
+
+	target, _ := hardcoverTarget(t, true)
+	target.SetQuiet(true)
+
+	outcome, err := target.UpdateReadStatus(testBook(80.0))
+	if err != nil {
+		t.Fatalf("UpdateReadStatus() error: %v", err)
+	}
+	if outcome != OutcomeUpdated {
+		t.Errorf("expected the stale book to still count as updated, got %v", outcome)
+	}
+	if !strings.Contains(output.String(), "Would update progress") {
+		t.Errorf("expected the would-be change to still log, got: %s", output.String())
+	}
+
+	output.Reset()
+	if outcome, err := target.UpdateReadStatus(testBook(50.0)); err != nil || outcome != OutcomeUpToDate {
+		t.Fatalf("expected the up-to-date outcome, got %v (%v)", outcome, err)
+	}
+	if strings.Contains(output.String(), "Up to date") {
+		t.Errorf("expected quiet to hide the up-to-date line, got: %s", output.String())
+	}
+}
+
 // the three read-date cases, driven by source timestamps: a first read
 // starts on the source's date, an in-progress update keeps the remote
 // start, and finishing takes started and finished from the source

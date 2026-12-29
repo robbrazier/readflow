@@ -202,11 +202,13 @@ func (t *AnilistTarget) UpdateReadStatus(book source.BookContext) (Outcome, erro
 	log := t.log.With().Str("book", bookName).Logger()
 
 	if localVolumes <= remoteVolumes && estimatedChapter <= remoteChapters {
-		log.Info().
-			Str("title", title).
-			Int("remoteVolume", remoteVolumes).
-			Int("remoteChapter", remoteChapters).
-			Msg("Up to date")
+		if !t.Quiet {
+			log.Info().
+				Str("title", title).
+				Int("remoteVolume", remoteVolumes).
+				Int("remoteChapter", remoteChapters).
+				Msg("Up to date")
+		}
 		return OutcomeUpToDate, nil
 	}
 	// pushing progress means the book is being read again: paused, dropped

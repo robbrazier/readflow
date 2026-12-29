@@ -169,6 +169,7 @@ without either, the usual XDG location is used
 | READFLOW_TARGETS                        | anilist,hardcover | Defaults to all targets                                                                                             |
 | READFLOW_SYNC_DAYS                      | 7                 | Number of days of reading history to sync                                                                           |
 | READFLOW_SYNC_DRYRUN                    | false             | Log what would be synced without making any changes                                                                 |
+| READFLOW_SYNC_QUIET                     | false             | Hide the per-book up-to-date lines; the summary and any changes still log                                           |
 | READFLOW_TARGET_ANILIST_TOKEN           |                   | Anilist token - Retrieve from [here](https://anilist.co/api/v2/oauth/authorize?client_id=21288&response_type=token) |
 | READFLOW_TARGET_HARDCOVER_TOKEN         |                   | Hardcover token - Retrieve from [here](https://hardcover.app/account/api/keys/new?scope=read%3Acatalog+read%3Alibrary+read%3Ame%3Acontent+write%3Alibrary)                                           |
 | READFLOW_SOURCE_DATABASE_CALIBRE        | /data/metadata.db | `database` source - mount your metadata.db here                                                                     |

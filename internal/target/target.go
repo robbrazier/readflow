@@ -21,6 +21,9 @@ type Target struct {
 	// DryRun targets fetch their current state so they can report what
 	// would change, but never send the mutation calls
 	DryRun bool
+	// Quiet hides the per-book "Up to date" lines; the summary and
+	// any would-be change still log
+	Quiet bool
 	SyncTarget
 }
 
@@ -103,9 +106,20 @@ func (t *Target) GetName() string {
 	return t.Name
 }
 
-func GetTargets(ctx context.Context, dryRun bool) map[string]SyncTarget {
-	return map[string]SyncTarget{
+// SetQuiet hides the per-book "Up to date" lines on this target
+func (t *Target) SetQuiet(quiet bool) {
+	t.Quiet = quiet
+}
+
+func GetTargets(ctx context.Context, dryRun, quiet bool) map[string]SyncTarget {
+	targets := map[string]SyncTarget{
 		"anilist":   NewAnilistTarget(ctx, dryRun),
 		"hardcover": NewHardcoverTarget(ctx, dryRun),
 	}
+	for _, t := range targets {
+		if quietable, ok := t.(interface{ SetQuiet(bool) }); ok {
+			quietable.SetQuiet(quiet)
+		}
+	}
+	return targets
 }
